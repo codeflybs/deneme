@@ -64,7 +64,8 @@ export default function EmailTemplates() {
         ) : items.length === 0 ? (
           <div className="p-12 text-center text-[#64748b]">Noch keine Vorlagen.</div>
         ) : (
-          <table className="w-full text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full text-left min-w-[640px]">
             <thead className="bg-[#f8fafc] border-b border-slate-200">
               <tr>
                 <th className="p-4 text-xs uppercase font-bold text-[#64748b]">Name</th>
@@ -91,6 +92,7 @@ export default function EmailTemplates() {
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 

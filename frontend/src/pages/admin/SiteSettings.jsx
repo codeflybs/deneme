@@ -20,7 +20,7 @@ const TextArea = (props) => (
 
 const TabBtn = ({ active, onClick, children, testid }) => (
   <button type="button" onClick={onClick} data-testid={testid}
-    className={`px-3.5 py-2 rounded-lg text-[13px] font-bold transition ${active ? "bg-[#0f172a] text-white" : "bg-slate-100 text-[#0f172a] hover:bg-slate-200"}`}>
+    className={`px-3.5 py-2 rounded-lg text-[13px] font-bold transition whitespace-nowrap shrink-0 ${active ? "bg-[#0f172a] text-white" : "bg-slate-100 text-[#0f172a] hover:bg-slate-200"}`}>
     {children}
   </button>
 );
@@ -126,13 +126,13 @@ export default function SiteSettings() {
         </div>
       )}
 
-      <div className="mt-6 flex gap-2 flex-wrap">
+      <div className="mt-6 flex gap-2 overflow-x-auto pb-1 scrollbar-hide -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap">
         {TABS.map((t) => (
           <TabBtn key={t.id} active={tab === t.id} onClick={() => setTab(t.id)} testid={`tab-${t.id}`}>{t.label}</TabBtn>
         ))}
       </div>
 
-      <div className="bg-white rounded-2xl shadow-card p-6 mt-4 space-y-5">
+      <div className="bg-white rounded-2xl shadow-card p-4 sm:p-6 mt-4 space-y-5">
         {/* HERO */}
         {tab === "hero" && (
           <>

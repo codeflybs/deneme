@@ -146,7 +146,8 @@ export default function InvoicesAdmin() {
         ) : items.length === 0 ? (
           <div className="p-12 text-center text-[#64748b]">Noch keine Rechnungen.</div>
         ) : (
-          <table className="w-full text-left">
+          <div className="overflow-x-auto">
+          <table className="w-full text-left min-w-[640px]">
             <thead className="bg-[#f8fafc] border-b border-slate-200">
               <tr>
                 <th className="p-4 text-xs uppercase font-bold text-[#64748b]">Nr.</th>
@@ -181,6 +182,7 @@ export default function InvoicesAdmin() {
               })}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
@@ -230,11 +232,13 @@ export default function InvoicesAdmin() {
                 </div>
                 <div className="space-y-2">
                   {editing.items.map((it, i) => (
-                    <div key={i} className="grid grid-cols-12 gap-2 items-center bg-slate-50 rounded-xl p-2.5">
-                      <input placeholder="Beschreibung" value={it.description} onChange={(e) => updateItem(i, "description", e.target.value)} data-testid={`item-desc-${i}`} className="col-span-6 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm" />
-                      <input type="number" step="0.01" placeholder="Menge" value={it.quantity} onChange={(e) => updateItem(i, "quantity", e.target.value)} className="col-span-2 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm text-right" />
-                      <input type="number" step="0.01" placeholder="Preis" value={it.unitPrice} onChange={(e) => updateItem(i, "unitPrice", e.target.value)} className="col-span-3 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm text-right" />
-                      <button onClick={() => removeItem(i)} className="col-span-1 w-8 h-8 mx-auto rounded-lg bg-white hover:bg-[#E63946] hover:text-white flex items-center justify-center"><Trash2 size={14} /></button>
+                    <div key={i} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-slate-50 rounded-xl p-2.5">
+                      <input placeholder="Beschreibung" value={it.description} onChange={(e) => updateItem(i, "description", e.target.value)} data-testid={`item-desc-${i}`} className="sm:col-span-6 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm" />
+                      <div className="grid grid-cols-3 sm:contents gap-2">
+                        <input type="number" step="0.01" placeholder="Menge" value={it.quantity} onChange={(e) => updateItem(i, "quantity", e.target.value)} className="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm text-right" />
+                        <input type="number" step="0.01" placeholder="Preis" value={it.unitPrice} onChange={(e) => updateItem(i, "unitPrice", e.target.value)} className="sm:col-span-3 px-3 py-2 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm text-right" />
+                        <button onClick={() => removeItem(i)} className="sm:col-span-1 w-full sm:w-8 h-9 sm:h-8 sm:mx-auto rounded-lg bg-white hover:bg-[#E63946] hover:text-white flex items-center justify-center"><Trash2 size={14} /></button>
+                      </div>
                     </div>
                   ))}
                 </div>
