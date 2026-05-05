@@ -67,13 +67,41 @@ def _make_qr_reference(seed: str) -> str:
     return digits + esr.calc_check_digit(digits)
 
 
+def _normalize_country(code: str | None) -> str:
+    """Map common variants to valid ISO 3166-1 alpha-2 codes."""
+    if not code:
+        return "CH"
+    c = str(code).strip().upper()
+    # Common mistakes / non-ISO local codes
+    aliases = {
+        "FL": "LI",  # Swiss license plate code for Liechtenstein
+        "SUI": "CH", "SWZ": "CH", "SCHWEIZ": "CH", "SWITZERLAND": "CH",
+        "DEU": "DE", "GER": "DE", "DEUTSCHLAND": "DE", "GERMANY": "DE",
+        "AUT": "AT", "OE": "AT", "ÖSTERREICH": "AT", "AUSTRIA": "AT",
+        "ITA": "IT", "ITALIEN": "IT", "ITALY": "IT",
+        "FRA": "FR", "FRANKREICH": "FR", "FRANCE": "FR",
+        "GBR": "GB", "UK": "GB",
+        "USA": "US",
+    }
+    if c in aliases:
+        return aliases[c]
+    if len(c) == 2:
+        try:
+            from iso3166 import countries  # type: ignore
+            countries.get(c)
+            return c
+        except Exception:
+            return "CH"
+    return "CH"
+
+
 def _qrbill_drawing(invoice: dict, settings: dict):
     """Generate the Swiss QR-bill payment slip as a reportlab Drawing."""
     creditor = {
         "name":   settings["companyName"],
         "line1":  settings["companyStreet"],
         "line2":  f"{settings['companyZip']} {settings['companyCity']}",
-        "country": settings.get("companyCountry", "CH"),
+        "country": _normalize_country(settings.get("companyCountry")),
     }
     debtor = None
     if invoice.get("clientName"):
@@ -81,7 +109,7 @@ def _qrbill_drawing(invoice: dict, settings: dict):
             "name":   invoice["clientName"],
             "line1":  invoice.get("clientStreet") or "",
             "line2":  f"{invoice.get('clientZip','')} {invoice.get('clientCity','')}".strip(),
-            "country": invoice.get("clientCountry", "CH"),
+            "country": _normalize_country(invoice.get("clientCountry")),
         }
         if not debtor["line1"] or not debtor["line2"].strip():
             debtor = None

@@ -31,12 +31,27 @@ const STATUS_LABELS = {
 
 const fmtMoney = (v, c = "CHF") => `${c} ${(Number(v) || 0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, "'")}`;
 
+// Read JSON error from blob response (axios responseType:'blob' returns blob even for errors)
+async function readErrorBlob(e) {
+  const r = e?.response;
+  if (r?.data && r.data instanceof Blob) {
+    try {
+      const text = await r.data.text();
+      const json = JSON.parse(text);
+      return json?.detail || text;
+    } catch { /* ignore */ }
+  }
+  return r?.data?.detail || e?.message || "Unbekannter Fehler";
+}
+
 export default function InvoicesAdmin() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [settings, setSettings] = useState(null);
+  const [preview, setPreview] = useState(null); // {url, invoice}
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -111,8 +126,30 @@ export default function InvoicesAdmin() {
       a.click();
       setTimeout(() => window.URL.revokeObjectURL(url), 1000);
     } catch (e) {
-      alert("PDF konnte nicht erstellt werden: " + (e?.response?.data?.detail || e.message));
+      const msg = await readErrorBlob(e);
+      alert("PDF konnte nicht erstellt werden: " + msg);
     }
+  };
+
+  const openPreview = async (it) => {
+    setPreviewLoading(true);
+    setPreview({ url: null, invoice: it });
+    try {
+      const r = await api.get(`/admin/invoices/${it.id}/pdf`, { responseType: "blob" });
+      const url = window.URL.createObjectURL(new Blob([r.data], { type: "application/pdf" }));
+      setPreview({ url, invoice: it });
+    } catch (e) {
+      const msg = await readErrorBlob(e);
+      setPreview(null);
+      alert("Vorschau konnte nicht erstellt werden: " + msg);
+    } finally {
+      setPreviewLoading(false);
+    }
+  };
+
+  const closePreview = () => {
+    if (preview?.url) window.URL.revokeObjectURL(preview.url);
+    setPreview(null);
   };
 
   const settingsIncomplete = !settings?.iban || !settings?.companyName;
@@ -172,6 +209,7 @@ export default function InvoicesAdmin() {
                     </td>
                     <td className="p-4 text-right">
                       <div className="inline-flex gap-2">
+                        <button onClick={() => openPreview(it)} title="Vorschau" data-testid={`preview-${it.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-[#1E88E5] hover:text-white flex items-center justify-center"><Eye size={14} /></button>
                         <button onClick={() => downloadPdf(it)} title="PDF herunterladen" data-testid={`pdf-${it.id}`} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-[#22C55E] hover:text-white flex items-center justify-center"><Download size={14} /></button>
                         <button onClick={() => open(it)} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-[#1E88E5] hover:text-white flex items-center justify-center"><Edit3 size={14} /></button>
                         <button onClick={() => remove(it.id)} className="w-8 h-8 rounded-lg bg-slate-100 hover:bg-[#E63946] hover:text-white flex items-center justify-center"><Trash2 size={14} /></button>
@@ -253,12 +291,51 @@ export default function InvoicesAdmin() {
 
               <textarea placeholder="Hinweise / Zahlungsbedingungen" value={editing.notes} onChange={(e) => setEditing({ ...editing, notes: e.target.value })} rows={2} className="w-full px-3 py-2.5 rounded-lg border border-slate-200 focus:border-[#1E88E5] focus:outline-none text-sm resize-y" />
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex justify-end gap-2 pt-2 flex-wrap">
                 <button onClick={() => setEditing(null)} className="px-4 py-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-[#0f172a] font-bold text-sm">Abbrechen</button>
+                {editing.id && (
+                  <button onClick={() => openPreview(editing)} data-testid="preview-invoice-btn" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#1E88E5] hover:bg-[#1976D2] text-white font-bold text-sm">
+                    <Eye size={15} /> Vorschau
+                  </button>
+                )}
                 <button onClick={save} disabled={saving || !editing.clientName || editing.items.length === 0} data-testid="save-invoice-btn" className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#E63946] hover:bg-[#c5303d] disabled:opacity-50 text-white font-bold text-sm">
-                  {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} Speichern & Rechnungsnr. erzeugen
+                  {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />} {editing.id ? "Speichern" : "Speichern & Rechnungsnr. erzeugen"}
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Vorschau-Modal */}
+      {preview && (
+        <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-2 sm:p-4" onClick={closePreview} data-testid="invoice-preview-modal">
+          <div className="bg-white rounded-2xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-[#0f172a] text-white px-5 py-3 flex items-center justify-between">
+              <div className="flex items-center gap-2 min-w-0">
+                <FileText size={18} className="shrink-0" />
+                <h3 className="font-extrabold truncate">Vorschau · Rechnung {preview.invoice.number || ""}</h3>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button onClick={() => downloadPdf(preview.invoice)} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-bold transition">
+                  <Download size={13} /> Herunterladen
+                </button>
+                <button onClick={closePreview} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" data-testid="close-preview"><X size={18} /></button>
+              </div>
+            </div>
+            <div className="flex-1 bg-slate-100 overflow-hidden">
+              {previewLoading || !preview.url ? (
+                <div className="h-full flex items-center justify-center text-[#64748b]">
+                  <Loader2 className="animate-spin mr-2" /> PDF wird generiert…
+                </div>
+              ) : (
+                <iframe
+                  src={preview.url}
+                  title="Rechnung Vorschau"
+                  className="w-full h-full border-0"
+                  data-testid="invoice-preview-iframe"
+                />
+              )}
             </div>
           </div>
         </div>
