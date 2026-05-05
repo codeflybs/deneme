@@ -1,65 +1,45 @@
-# redwork.ch – Product Requirements
+# redwork.ch — PRD
 
-## Original problem statement (Jan/May 2026)
-1. ZIP'ten projeyi çıkar ve çalıştır.
-2. Admin panelindeki Kontakt bölümüne gelen maillere admin panelinden cevap verebilelim.
-3. Hero (anasayfa) içindeki tüm öğeleri (slider başlıkları, alt yazı, butonlar,
-   12-Aylık Support rozeti, partner barı, derecelendirme, istatistikler)
-   admin panelden düzenleme/ekleme yapabilelim. Hero içindeki `_` çizgileri kaldırıldı.
-4. VPS/VDS (Debian, Ubuntu, AlmaLinux) için adım-adım kurulum dosyası hazırla.
+## Original Problem Statement (TR)
+Kendi VPS'lerimde kuracağım şekilde, adım adım anlat bana 14 yaşındayım ona göre anlat — Debian, AlmaLinux ve Ubuntu için. Web sitenin her tarafını, header'den footer'e kadar admin panelinde düzeltip silip eklemek istiyorum. Mümkünse Swiss QR Bill Rechnung hazırlama sistemini de admin paneline entegre et. Kontakt bölümünü ultra profesyonelce yap. Sıkça sorulan sorular (~1000) ve sıkça kullanılan cevaplar (~20) ekle.
 
 ## Architecture
-- Frontend: React 19 + TailwindCSS (CRA via craco)
-- Backend: FastAPI + Motor (async MongoDB) on port 8001
-- Auth: JWT bearer (admin only, env-based)
-- Email: stdlib `smtplib` (SMTP_* env vars)
+- Frontend: React 18 + Tailwind + Lucide + Shadcn UI · React Router
+- Backend: FastAPI + Motor (Mongo async) · JWT auth · qrbill + reportlab for Swiss QR-Bill PDFs
+- DB: MongoDB (async)
+- Auth: JWT email/password (ADMIN_USERNAME/ADMIN_PASSWORD via env)
 
-## Implemented (May 2026)
+## Implementation completed (Feb 2026)
 
-### Kontakt cevap akışı
-- Backend endpoints: `GET /api/admin/email-config`, `GET /api/admin/contacts/{id}/replies`,
-  `POST /api/admin/contacts/{id}/reply`, `DELETE /api/admin/contacts/{id}/replies/{rid}`.
-- Real SMTP with TLS/SSL/plain auto-detect; replies persisted with `emailSent`/`emailError`.
-- Status auto-update: `done` on success, `in_progress` otherwise.
-- Frontend (`Contacts.jsx`): thread view + inline reply form, prefilled `Re:`,
-  per-reply badges, SMTP-not-configured warning banner, all `data-testid`s.
-- **Live SMTP doğrulandı** with `mail.redwork.ch:465` (Plesk).
+### Backend
+- Site-Settings model expanded: navItems, footerLinks, footerSocial, workSteps, features, reasons, promoVideo, footerAbout/Address/Phone/Email
+- FAQ system: 905 entries seeded across 21 categories (Webdesign, E-Commerce, SEO, Hosting & Domain, Mobile, Software, Datenschutz, Performance, Zahlung, KI & Automatisierung, Branding, Ads, Sicherheit, Support, Preise, Rechnung, Allgemein, WordPress, Email & Domain, Marketing, Barrierefreiheit)
+- FAQ admin CRUD + force-reseed endpoint
+- Email templates: 20 default reply templates (admin CRUD)
+- Swiss QR-Bill: complete invoice settings + invoices CRUD + PDF generation (ISO 20022 compliant)
+- Contact reply endpoint (with SMTP fallback gracefully when not configured)
 
-### Hero / Site içerik yönetimi
-- New backend `site_settings` collection + endpoints:
-  - `GET  /api/site-settings` (public)
-  - `PUT  /api/admin/site-settings` (admin)
-- `Hero.jsx` ve `StatsBar.jsx` artık API'den okuyor (mock.js'i kullanmıyor).
-- Hero içindeki `_` çizgileri kaldırıldı.
-- `<y>...</y>` markeri ile inline gelb (sarı) highlight, `<b>...</b>` ile bold.
-- New admin page `SiteSettings.jsx` with 5 tabs:
-  - Hero & Slides (slide ekle/sil/sırala)
-  - Support-Badge (ON/OFF + 6 metin alanı)
-  - Buttons (Kontakt + Angebot için 4 metin)
-  - Partner & Bewertung (partner listesi + sterne + rating text)
-  - Statistiken (4 alan: number/suffix/label, sıralanabilir)
+### Frontend
+- Public site refactored to read from /api/site-settings via SiteSettingsProvider context
+- Components wired: Header (nav from settings), Footer (links/social from settings), HowWeWork, Features, WhyUs all dynamic
+- New: Ultra-professional KontaktSection.jsx (trust bar, multi-channel cards, sectioned form, datenschutz consent, honeypot anti-bot)
+- New: /faq public page with search + category filter + accordion + 905 entries
+- Admin sidebar reorganized into 4 sections (Allgemein, Anfragen, Inhalte, Rechnungen)
+- New admin pages: FaqsAdmin, InvoicesAdmin, InvoiceSettingsAdmin
+- SiteSettings.jsx expanded to **11 tabs**: Hero, Header/Nav, Badge, Buttons, Partners, Stats, HowWeWork, Features, WhyUs, Promo-Video, Footer
 
-### Deployment
-- `/app/install-debian.sh` – Debian 11/12, Ubuntu 22.04/24.04
-- `/app/install-rhel.sh`   – AlmaLinux 9, Rocky 9, RHEL 9
-- `/app/INSTALL.md` – 14 yaşındaki başlangıç seviyesi için Türkçe step-by-step rehber
-  (DNS, SSH, dosya gönderme, script çalıştırma, sorun giderme, yedekleme).
+### Install Guide
+- INSTALL.md (Turkish, 14yo-friendly) for Debian/Ubuntu/AlmaLinux
+- install-debian.sh and install-rhel.sh shell scripts
 
-## SMTP configuration (backend/.env)
-```
-SMTP_HOST=mail.redwork.ch
-SMTP_PORT=465
-SMTP_USER=info@redwork.ch
-SMTP_PASSWORD=...
-SMTP_FROM=info@redwork.ch
-SMTP_FROM_NAME=RedWORK | WebDesign, App, Hosting
-SMTP_USE_TLS=true
-```
+## Test results (iteration_1)
+- Backend: 21/21 pass · 905 FAQs · QR-Bill PDF generation verified · all CRUD + auth working
+- Frontend: 100% of tested flows · all admin pages render · Kontakt form submits
 
-## Backlog / next ideas
-- Rich-text/HTML editor for replies + attachment support.
-- Reply templates / saved snippets.
-- Sidebar badge for new contacts/quotes.
-- IMAP polling: müşteri cevabını aynı thread'e geri çek.
-- HowWeWork, Features, Reasons, Footer text'leri için de admin editor.
-- Nginx + supervisor için tek systemd servisi (e2 deploy uyumu).
+## Backlog (P1)
+- Admin SMTP configuration UI (currently in .env)
+- AI-FAQ generator (GPT) inside admin panel
+- Email-template dropdown integrated into Contact-Reply form
+- Invoice e-mail send (attach PDF)
+- Multi-admin user management with bcrypt-hashed accounts
+- Split server.py into routers for maintainability (auth, faqs, invoices, contacts, site)
