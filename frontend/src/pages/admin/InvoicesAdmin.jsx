@@ -311,30 +311,67 @@ export default function InvoicesAdmin() {
       {preview && (
         <div className="fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-2 sm:p-4" onClick={closePreview} data-testid="invoice-preview-modal">
           <div className="bg-white rounded-2xl w-full max-w-5xl h-[92vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="bg-[#0f172a] text-white px-5 py-3 flex items-center justify-between">
+            <div className="bg-[#0f172a] text-white px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <FileText size={18} className="shrink-0" />
-                <h3 className="font-extrabold truncate">Vorschau · Rechnung {preview.invoice.number || ""}</h3>
+                <h3 className="font-extrabold truncate text-sm sm:text-base">Vorschau · Rechnung {preview.invoice.number || ""}</h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
-                <button onClick={() => downloadPdf(preview.invoice)} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-bold transition">
-                  <Download size={13} /> Herunterladen
-                </button>
+                {preview.url && (
+                  <>
+                    <a href={preview.url} target="_blank" rel="noreferrer" className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition" data-testid="preview-open-tab">
+                      <Eye size={13} /> In neuem Tab
+                    </a>
+                    <button onClick={() => downloadPdf(preview.invoice)} className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#22C55E] hover:bg-[#16a34a] text-white text-xs font-bold transition">
+                      <Download size={13} /> Herunterladen
+                    </button>
+                  </>
+                )}
                 <button onClick={closePreview} className="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center" data-testid="close-preview"><X size={18} /></button>
               </div>
             </div>
-            <div className="flex-1 bg-slate-100 overflow-hidden">
+            <div className="flex-1 bg-slate-100 overflow-hidden relative">
               {previewLoading || !preview.url ? (
                 <div className="h-full flex items-center justify-center text-[#64748b]">
                   <Loader2 className="animate-spin mr-2" /> PDF wird generiert…
                 </div>
               ) : (
-                <iframe
-                  src={preview.url}
-                  title="Rechnung Vorschau"
-                  className="w-full h-full border-0"
-                  data-testid="invoice-preview-iframe"
-                />
+                <>
+                  <object
+                    data={preview.url}
+                    type="application/pdf"
+                    className="w-full h-full"
+                    data-testid="invoice-preview-object"
+                  >
+                    <embed
+                      src={preview.url}
+                      type="application/pdf"
+                      className="w-full h-full"
+                    />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-6 bg-slate-50">
+                      <FileText size={48} className="text-[#64748b] mb-3" />
+                      <p className="text-[#0f172a] font-semibold">Ihr Browser kann PDFs nicht inline anzeigen.</p>
+                      <p className="text-[#64748b] text-sm mt-1">Bitte öffnen Sie die Vorschau in einem neuen Tab oder laden Sie die Datei herunter.</p>
+                      <div className="flex gap-2 mt-5 flex-wrap justify-center">
+                        <a href={preview.url} target="_blank" rel="noreferrer" className="px-5 py-2.5 rounded-lg bg-[#1E88E5] hover:bg-[#1976D2] text-white font-bold text-sm">
+                          In neuem Tab öffnen
+                        </a>
+                        <button onClick={() => downloadPdf(preview.invoice)} className="px-5 py-2.5 rounded-lg bg-[#22C55E] hover:bg-[#16a34a] text-white font-bold text-sm">
+                          Herunterladen
+                        </button>
+                      </div>
+                    </div>
+                  </object>
+                  {/* Mobile fallback action bar (always visible — embed PDFs hardly render on phones) */}
+                  <div className="sm:hidden absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 p-3 flex gap-2">
+                    <a href={preview.url} target="_blank" rel="noreferrer" className="flex-1 text-center px-4 py-2.5 rounded-lg bg-[#1E88E5] text-white font-bold text-sm">
+                      Im Tab öffnen
+                    </a>
+                    <button onClick={() => downloadPdf(preview.invoice)} className="flex-1 text-center px-4 py-2.5 rounded-lg bg-[#22C55E] text-white font-bold text-sm">
+                      Herunterladen
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           </div>
