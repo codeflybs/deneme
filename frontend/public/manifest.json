@@ -1,0 +1,32 @@
+{
+  "short_name": "redwork",
+  "name": "redwork.ch — Webdesign & Software Agentur",
+  "description": "Schweizer Premium-Webdesign- und Software-Agentur. 12 Monate kostenloser Support inklusive.",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "192x192 512x512",
+      "purpose": "maskable"
+    }
+  ],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "theme_color": "#0a0a0a",
+  "background_color": "#020617",
+  "lang": "de-CH",
+  "categories": ["business", "productivity"],
+  "shortcuts": [
+    { "name": "FAQ", "url": "/faq", "description": "Häufige Fragen" },
+    { "name": "Kontakt", "url": "/#kontakt", "description": "Schreiben Sie uns" },
+    { "name": "Admin", "url": "/admin", "description": "Admin-Panel" }
+  ]
+}

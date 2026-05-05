@@ -77,10 +77,10 @@ export default function KontaktSection() {
       <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-[#E63946]/5 blur-3xl pointer-events-none" />
       <div className="absolute -bottom-32 -left-32 w-96 h-96 rounded-full bg-[#1E88E5]/5 blur-3xl pointer-events-none" />
 
-      <div className="max-w-[1400px] mx-auto px-6 relative">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 relative">
         <div className="text-center max-w-3xl mx-auto mb-14">
           <p className="text-[#E63946] font-bold tracking-[0.2em] text-xs uppercase">Kontakt</p>
-          <h2 className="text-[34px] md:text-[52px] font-extrabold text-[#0f172a] mt-3 leading-tight">
+          <h2 className="text-[26px] sm:text-[34px] md:text-[52px] font-extrabold text-[#0f172a] mt-3 leading-tight">
             <span className="section-title-hash">#</span> Lassen Sie uns
             <span className="text-[#E63946]"> reden</span>.
           </h2>

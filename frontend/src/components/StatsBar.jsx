@@ -21,14 +21,14 @@ export default function StatsBar() {
   }, []);
 
   return (
-    <section id="stats" className="bg-stats py-10">
-      <div className="max-w-[1400px] mx-auto px-6 grid grid-cols-2 md:grid-cols-4 gap-6">
+    <section id="stats" className="bg-stats py-8 sm:py-10">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
         {stats.map((s, i) => (
           <div key={`${s.label}-${i}`} className="text-center">
-            <div className="text-[#FFC107] text-[34px] md:text-[44px] font-extrabold leading-none">
+            <div className="text-[#FFC107] text-[22px] sm:text-[28px] md:text-[44px] font-extrabold leading-none break-words">
               {s.number}<span className="text-[#FFC107]">{s.suffix}</span>
             </div>
-            <div className="text-white/95 mt-2 text-[14px] md:text-[15px] font-medium">{s.label}</div>
+            <div className="text-white/95 mt-2 text-[11px] sm:text-[13px] md:text-[15px] font-medium leading-tight">{s.label}</div>
           </div>
         ))}
       </div>

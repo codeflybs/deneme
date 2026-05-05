@@ -20,7 +20,7 @@ export default function BlogPosts() {
 
   return (
     <section id="blog" className="py-24 bg-[#f1f5fb]">
-      <div className="max-w-[1400px] mx-auto px-6">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
         <div className="flex items-end justify-between mb-12 flex-wrap gap-6">
           <div className="flex gap-3">
             <button onClick={() => posts.length && setStart((s) => (s - 1 + posts.length) % posts.length)} className="text-[#22C55E] hover:scale-110 transition-transform" aria-label="vorherig">
@@ -31,7 +31,7 @@ export default function BlogPosts() {
             </button>
           </div>
           <div className="text-center mx-auto">
-            <h2 className="text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
+            <h2 className="text-[26px] sm:text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
               <span className="section-title-hash">#</span> Was wir geschrieben haben ?
             </h2>
             <p className="text-[#E63946] font-bold tracking-wider text-sm mt-2">UNSERE INHALTE</p>

@@ -9,7 +9,7 @@ export default function PromoVideo() {
   return (
     <>
       <section className="py-24 bg-[#f1f5fb]">
-        <div className="max-w-[1400px] mx-auto px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
           <div className="flex justify-center">
             <button
               onClick={() => setOpen(true)}

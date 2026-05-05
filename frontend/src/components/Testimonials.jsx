@@ -20,9 +20,9 @@ export default function Testimonials() {
 
   return (
     <section className="py-24 bg-[#0a0a0a] text-white">
-      <div className="max-w-[1400px] mx-auto px-6">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
         <div className="text-center mb-14">
-          <h2 className="text-[34px] md:text-[44px] font-extrabold">
+          <h2 className="text-[26px] sm:text-[34px] md:text-[44px] font-extrabold">
             <span className="section-title-hash">#</span> Was unsere Kunden sagen ?
           </h2>
           <p className="text-[#FFC107] font-bold tracking-wider text-sm mt-2">KUNDENBEWERTUNGEN</p>

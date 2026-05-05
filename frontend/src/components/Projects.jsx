@@ -12,15 +12,15 @@ export default function Projects() {
 
   return (
     <section id="projekte" className="py-24 bg-[#f1f5fb]">
-      <div className="max-w-[1400px] mx-auto px-6">
-        <div className="text-center mb-14">
-          <h2 className="text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
+        <div className="text-center mb-10 sm:mb-14">
+          <h2 className="text-[28px] sm:text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
             <span className="section-title-hash">#</span> Was wir gemacht haben ?
           </h2>
           <p className="text-[#E63946] font-bold tracking-wider text-sm mt-2">REFERENZPROJEKTE</p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
           {projects.map((p) => (
             <div key={p.id} className="group cursor-pointer" onClick={() => p.url && window.open(p.url, "_blank")}>
               <div className="relative overflow-hidden rounded-3xl bg-white shadow-card aspect-[4/5]">

@@ -38,9 +38,9 @@ export default function HowWeWork() {
 
   return (
     <section className="py-24 bg-[#f1f5fb]" data-testid="howwework-section">
-      <div className="max-w-[1400px] mx-auto px-6">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
         <div className="text-center mb-14">
-          <h2 className="text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
+          <h2 className="text-[26px] sm:text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
             <span className="section-title-hash">#</span> {settings.howWeWorkTitle || "Wie wir arbeiten ?"}
           </h2>
           <p className="text-[#E63946] font-bold tracking-wider text-sm mt-2">{settings.howWeWorkSubtitle || "PRODUKTIONSPHASE"}</p>

@@ -13,9 +13,9 @@ export default function WhyUs() {
 
   return (
     <section id="ueber" className="py-24 bg-white" data-testid="whyus-section">
-      <div className="max-w-[1400px] mx-auto px-6">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6">
         <div className="text-center mb-14 max-w-3xl mx-auto">
-          <h2 className="text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
+          <h2 className="text-[26px] sm:text-[34px] md:text-[44px] font-extrabold text-[#0f172a]">
             <span className="section-title-hash">#</span> {settings.whyUsTitle || "Warum redwork.ch ?"}
           </h2>
           <p className="text-[#E63946] font-bold tracking-wider text-sm mt-2">{settings.whyUsSubtitle || "UNSERE VORTEILE"}</p>
