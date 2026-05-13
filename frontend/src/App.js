@@ -38,6 +38,8 @@ import FaqsAdmin from "./pages/admin/FaqsAdmin";
 import EmailTemplates from "./pages/admin/EmailTemplates";
 import InvoicesAdmin from "./pages/admin/InvoicesAdmin";
 import InvoiceSettingsAdmin from "./pages/admin/InvoiceSettingsAdmin";
+import CompaniesAdmin from "./pages/admin/CompaniesAdmin";
+import ProductsAdmin from "./pages/admin/ProductsAdmin";
 
 function PublicSite() {
   const [scrolled, setScrolled] = useState(false);
@@ -110,6 +112,8 @@ function App() {
                   <Route path="email-templates" element={<EmailTemplates />} />
                   <Route path="invoices" element={<InvoicesAdmin />} />
                   <Route path="invoice-settings" element={<InvoiceSettingsAdmin />} />
+                  <Route path="companies" element={<CompaniesAdmin />} />
+                  <Route path="products" element={<ProductsAdmin />} />
                 </Route>
               </Routes>
             </ModalProvider>

@@ -3,7 +3,7 @@ import { NavLink, Outlet, Navigate, useNavigate, useLocation } from "react-route
 import {
   LayoutDashboard, Inbox, FolderKanban, FileText, MessageSquareQuote,
   Wrench, LogOut, Mail, Loader2, ExternalLink, Settings, HelpCircle,
-  FileSpreadsheet, Receipt, MessageCircle, Menu, X,
+  FileSpreadsheet, Receipt, MessageCircle, Menu, X, Building2, Package,
 } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import Logo from "../../components/Logo";
@@ -35,10 +35,12 @@ const sections = [
     ],
   },
   {
-    title: "Rechnungen (QR-Bill)",
+    title: "Rechnungen & Offerten",
     links: [
-      { to: "/admin/invoices", label: "Rechnungen", icon: Receipt },
-      { to: "/admin/invoice-settings", label: "Rechnungs-Einstellungen", icon: FileSpreadsheet },
+      { to: "/admin/invoices", label: "Rechnungen / Offerten", icon: Receipt },
+      { to: "/admin/companies", label: "Firmen", icon: Building2 },
+      { to: "/admin/products", label: "Produkt-Katalog", icon: Package },
+      { to: "/admin/invoice-settings", label: "Standard-Werte (legacy)", icon: FileSpreadsheet },
     ],
   },
 ];

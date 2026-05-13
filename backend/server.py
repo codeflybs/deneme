@@ -14,6 +14,8 @@ import ssl
 import asyncio
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+from email.mime.base import MIMEBase
+from email import encoders
 from email.utils import formataddr
 from pathlib import Path
 from pydantic import BaseModel, Field, EmailStr
@@ -341,6 +343,70 @@ class InvoiceSettings(BaseModel):
     language: str = "de"
 
 
+# ----- Company (multi-tenant invoicing) -----
+class CompanyIn(BaseModel):
+    name: str
+    street: str = ""
+    zip: str = ""
+    city: str = ""
+    country: str = "CH"
+    vat: str = ""
+    email: str = ""
+    phone: str = ""
+    website: str = ""
+    iban: str = ""
+    currency: str = "CHF"
+    defaultVatRate: float = 8.1
+    paymentTerms: str = "Zahlbar innert 30 Tagen via beigefügtem QR-Code."
+    nextInvoiceNumber: int = 1
+    nextOfferNumber: int = 1
+    invoicePrefix: str = "RG-"
+    offerPrefix: str = "OF-"
+    language: str = "de"
+    logo: str = ""        # data:image/png;base64,...
+    isDefault: bool = False
+    color: str = "#0f172a"  # accent color for PDF header
+
+
+class Company(CompanyIn):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    createdAt: datetime = Field(default_factory=now_utc)
+
+
+# ----- Product catalog -----
+class ProductCategoryIn(BaseModel):
+    name: str
+    order: int = 0
+
+
+class ProductCategory(ProductCategoryIn):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+
+
+class ProductIn(BaseModel):
+    name: str
+    description: str = ""
+    categoryId: Optional[str] = None
+    unitPrice: float = 0.0
+    currency: str = "CHF"
+    unit: str = "Stk"  # Stk/h/Tag/Pauschal
+    sku: str = ""
+    active: bool = True
+    order: int = 0
+
+
+class Product(ProductIn):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    createdAt: datetime = Field(default_factory=now_utc)
+
+
+class SendDocPayload(BaseModel):
+    to: Optional[EmailStr] = None
+    subject: Optional[str] = None
+    message: Optional[str] = None
+    cc: Optional[str] = ""
+
+
 # ----- Invoice -----
 class InvoiceItem(BaseModel):
     description: str
@@ -349,6 +415,8 @@ class InvoiceItem(BaseModel):
 
 
 class InvoiceIn(BaseModel):
+    type: str = "invoice"  # 'invoice' | 'offer'
+    companyId: Optional[str] = None
     title: Optional[str] = ""
     intro: Optional[str] = ""
     notes: Optional[str] = ""
@@ -373,6 +441,8 @@ class Invoice(InvoiceIn):
     subtotal: float = 0.0
     vatAmount: float = 0.0
     total: float = 0.0
+    sentAt: Optional[datetime] = None
+    sentTo: Optional[str] = None
     createdAt: datetime = Field(default_factory=now_utc)
 
 
@@ -542,6 +612,74 @@ def _send_email_smtp(to_email: str, to_name: str, subject: str, body: str) -> tu
     except Exception as e:
         logger.exception("SMTP send failed")
         return False, str(e)
+
+
+def _smtp_configured() -> bool:
+    return bool(os.environ.get("SMTP_HOST", "").strip()
+                and (os.environ.get("SMTP_FROM", "").strip() or os.environ.get("SMTP_USER", "").strip()))
+
+
+def _send_mail_with_attachment(to_email: str, subject: str, body: str,
+                                attachment: Optional[tuple] = None,
+                                reply_to: Optional[str] = None,
+                                cc: Optional[str] = None) -> None:
+    """Send mail with optional binary attachment. attachment=(filename, bytes, mime)."""
+    smtp_host = os.environ.get("SMTP_HOST", "").strip()
+    smtp_user = os.environ.get("SMTP_USER", "").strip()
+    smtp_password = os.environ.get("SMTP_PASSWORD", "").strip()
+    smtp_from = os.environ.get("SMTP_FROM", "").strip() or smtp_user
+    smtp_from_name = os.environ.get("SMTP_FROM_NAME", "redwork.ch").strip()
+    smtp_port = int(os.environ.get("SMTP_PORT", "587") or "587")
+    use_tls = os.environ.get("SMTP_USE_TLS", "true").lower() == "true"
+
+    if not smtp_host or not smtp_from:
+        raise RuntimeError("SMTP not configured")
+
+    msg = MIMEMultipart("mixed")
+    msg["Subject"] = subject
+    msg["From"] = formataddr((smtp_from_name, smtp_from))
+    msg["To"] = to_email
+    if reply_to:
+        msg["Reply-To"] = reply_to
+    recipients = [to_email]
+    if cc:
+        msg["Cc"] = cc
+        recipients.extend([x.strip() for x in cc.split(",") if x.strip()])
+
+    body_alt = MIMEMultipart("alternative")
+    body_alt.attach(MIMEText(body, "plain", "utf-8"))
+    html_body = (
+        '<div style="font-family:Arial,sans-serif;color:#0f172a;line-height:1.55;font-size:14px;">'
+        + body.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>")
+        + "</div>"
+    )
+    body_alt.attach(MIMEText(html_body, "html", "utf-8"))
+    msg.attach(body_alt)
+
+    if attachment:
+        fname, payload_bytes, mime = attachment
+        maintype, subtype = (mime.split("/", 1) + ["octet-stream"])[:2]
+        part = MIMEBase(maintype, subtype)
+        part.set_payload(payload_bytes)
+        encoders.encode_base64(part)
+        part.add_header("Content-Disposition", f'attachment; filename="{fname}"')
+        msg.attach(part)
+
+    if smtp_port == 465:
+        context = ssl.create_default_context()
+        with smtplib.SMTP_SSL(smtp_host, smtp_port, context=context, timeout=30) as server:
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.sendmail(smtp_from, recipients, msg.as_string())
+    else:
+        with smtplib.SMTP(smtp_host, smtp_port, timeout=30) as server:
+            server.ehlo()
+            if use_tls:
+                server.starttls(context=ssl.create_default_context())
+                server.ehlo()
+            if smtp_user:
+                server.login(smtp_user, smtp_password)
+            server.sendmail(smtp_from, recipients, msg.as_string())
 
 
 @api_router.get("/admin/contacts/{cid}/replies", response_model=List[ContactReply])
@@ -798,6 +936,168 @@ async def update_invoice_settings(payload: InvoiceSettings, user=Depends(require
 
 
 # ----------------------------------------------------------------------------
+# Routes : Companies (multi-company invoicing)
+# ----------------------------------------------------------------------------
+async def _ensure_default_company():
+    """If no companies exist, create one from invoice_settings (or empty)."""
+    count = await db.companies.count_documents({})
+    if count > 0:
+        return
+    settings = await _get_invoice_settings()
+    company = Company(
+        name=settings.get("companyName") or "Hauptfirma",
+        street=settings.get("companyStreet", ""),
+        zip=settings.get("companyZip", ""),
+        city=settings.get("companyCity", ""),
+        country=settings.get("companyCountry", "CH"),
+        vat=settings.get("companyVat", ""),
+        email=settings.get("companyEmail", ""),
+        phone=settings.get("companyPhone", ""),
+        iban=settings.get("iban", ""),
+        currency=settings.get("currency", "CHF"),
+        defaultVatRate=float(settings.get("defaultVatRate", 8.1)),
+        paymentTerms=settings.get("paymentTerms", ""),
+        nextInvoiceNumber=int(settings.get("nextInvoiceNumber", 1)),
+        invoicePrefix=settings.get("invoicePrefix", "RG-"),
+        language=settings.get("language", "de"),
+        isDefault=True,
+    )
+    await db.companies.insert_one(company.dict())
+
+
+async def _get_company(company_id: Optional[str]) -> dict:
+    await _ensure_default_company()
+    doc = None
+    if company_id:
+        doc = await db.companies.find_one({"id": company_id})
+    if not doc:
+        doc = await db.companies.find_one({"isDefault": True}) or await db.companies.find_one({})
+    if not doc:
+        raise HTTPException(400, "Keine Firma konfiguriert. Bitte unter Rechnungs-Einstellungen anlegen.")
+    return clean(doc)
+
+
+def _company_to_qr_settings(c: dict) -> dict:
+    """Adapt Company dict to legacy 'settings' shape used by qr_invoice."""
+    return {
+        "companyName": c.get("name", ""),
+        "companyStreet": c.get("street", ""),
+        "companyZip": c.get("zip", ""),
+        "companyCity": c.get("city", ""),
+        "companyCountry": c.get("country", "CH"),
+        "companyVat": c.get("vat", ""),
+        "companyEmail": c.get("email", ""),
+        "companyPhone": c.get("phone", ""),
+        "companyWebsite": c.get("website", ""),
+        "iban": c.get("iban", ""),
+        "currency": c.get("currency", "CHF"),
+        "defaultVatRate": c.get("defaultVatRate", 8.1),
+        "paymentTerms": c.get("paymentTerms", ""),
+        "language": c.get("language", "de"),
+        "logo": c.get("logo", ""),
+        "color": c.get("color", "#0f172a"),
+    }
+
+
+@api_router.get("/admin/companies", response_model=List[Company])
+async def list_companies(user=Depends(require_admin)):
+    await _ensure_default_company()
+    items = await db.companies.find().sort([("isDefault", -1), ("name", 1)]).to_list(200)
+    return [Company(**clean(i)) for i in items]
+
+
+@api_router.post("/admin/companies", response_model=Company)
+async def create_company(payload: CompanyIn, user=Depends(require_admin)):
+    obj = Company(**payload.dict())
+    if obj.isDefault:
+        await db.companies.update_many({}, {"$set": {"isDefault": False}})
+    await db.companies.insert_one(obj.dict())
+    return obj
+
+
+@api_router.put("/admin/companies/{cid}", response_model=Company)
+async def update_company(cid: str, payload: CompanyIn, user=Depends(require_admin)):
+    existing = await db.companies.find_one({"id": cid})
+    if not existing:
+        raise HTTPException(404, "Firma nicht gefunden")
+    if payload.isDefault:
+        await db.companies.update_many({"id": {"$ne": cid}}, {"$set": {"isDefault": False}})
+    await db.companies.update_one({"id": cid}, {"$set": payload.dict()})
+    merged = {**clean(existing), **payload.dict(), "id": cid}
+    return Company(**merged)
+
+
+@api_router.delete("/admin/companies/{cid}")
+async def delete_company(cid: str, user=Depends(require_admin)):
+    count = await db.companies.count_documents({})
+    if count <= 1:
+        raise HTTPException(400, "Mindestens eine Firma muss vorhanden sein.")
+    await db.companies.delete_one({"id": cid})
+    return {"ok": True}
+
+
+# ----------------------------------------------------------------------------
+# Routes : Product Catalog
+# ----------------------------------------------------------------------------
+@api_router.get("/admin/product-categories", response_model=List[ProductCategory])
+async def list_categories(user=Depends(require_admin)):
+    items = await db.product_categories.find().sort([("order", 1), ("name", 1)]).to_list(500)
+    return [ProductCategory(**clean(i)) for i in items]
+
+
+@api_router.post("/admin/product-categories", response_model=ProductCategory)
+async def create_category(payload: ProductCategoryIn, user=Depends(require_admin)):
+    obj = ProductCategory(**payload.dict())
+    await db.product_categories.insert_one(obj.dict())
+    return obj
+
+
+@api_router.put("/admin/product-categories/{cid}", response_model=ProductCategory)
+async def update_category(cid: str, payload: ProductCategoryIn, user=Depends(require_admin)):
+    existing = await db.product_categories.find_one({"id": cid})
+    if not existing:
+        raise HTTPException(404, "Kategorie nicht gefunden")
+    await db.product_categories.update_one({"id": cid}, {"$set": payload.dict()})
+    return ProductCategory(id=cid, **payload.dict())
+
+
+@api_router.delete("/admin/product-categories/{cid}")
+async def delete_category(cid: str, user=Depends(require_admin)):
+    await db.product_categories.delete_one({"id": cid})
+    await db.products.update_many({"categoryId": cid}, {"$set": {"categoryId": None}})
+    return {"ok": True}
+
+
+@api_router.get("/admin/products", response_model=List[Product])
+async def list_products(user=Depends(require_admin)):
+    items = await db.products.find().sort([("order", 1), ("name", 1)]).to_list(2000)
+    return [Product(**clean(i)) for i in items]
+
+
+@api_router.post("/admin/products", response_model=Product)
+async def create_product(payload: ProductIn, user=Depends(require_admin)):
+    obj = Product(**payload.dict())
+    await db.products.insert_one(obj.dict())
+    return obj
+
+
+@api_router.put("/admin/products/{pid}", response_model=Product)
+async def update_product(pid: str, payload: ProductIn, user=Depends(require_admin)):
+    existing = await db.products.find_one({"id": pid})
+    if not existing:
+        raise HTTPException(404, "Produkt nicht gefunden")
+    await db.products.update_one({"id": pid}, {"$set": payload.dict()})
+    merged = {**clean(existing), **payload.dict(), "id": pid}
+    return Product(**merged)
+
+
+@api_router.delete("/admin/products/{pid}")
+async def delete_product(pid: str, user=Depends(require_admin)):
+    await db.products.delete_one({"id": pid})
+    return {"ok": True}
+
+
+# ----------------------------------------------------------------------------
 # Routes : Invoices
 # ----------------------------------------------------------------------------
 def _calc_totals(items: List[InvoiceItem], vat_rate: float):
@@ -807,6 +1107,17 @@ def _calc_totals(items: List[InvoiceItem], vat_rate: float):
     return round(subtotal, 2), round(vat_amount, 2), round(total, 2)
 
 
+async def _next_doc_number(company: dict, doc_type: str) -> tuple[str, int]:
+    is_offer = doc_type == "offer"
+    field = "nextOfferNumber" if is_offer else "nextInvoiceNumber"
+    prefix = (company.get("offerPrefix") if is_offer else company.get("invoicePrefix")) or ("OF-" if is_offer else "RG-")
+    next_n = int(company.get(field) or 1)
+    number = f"{prefix}{datetime.utcnow().year}-{next_n:05d}"
+    await db.companies.update_one({"id": company["id"]}, {"$set": {field: next_n + 1}})
+    return number, next_n
+
+
+# Legacy helper retained for backward-compat (not used by new flow)
 async def _next_invoice_number(settings: dict) -> str:
     prefix = settings.get("invoicePrefix") or "RW-"
     next_n = int(settings.get("nextInvoiceNumber") or 1)
@@ -833,16 +1144,19 @@ async def get_invoice(iid: str, user=Depends(require_admin)):
 
 @api_router.post("/admin/invoices", response_model=Invoice)
 async def create_invoice(payload: InvoiceIn, user=Depends(require_admin)):
-    settings = await _get_invoice_settings()
-    vat_rate = payload.vatRate if payload.vatRate is not None else float(settings.get("defaultVatRate", 8.1))
+    company = await _get_company(payload.companyId)
+    vat_rate = payload.vatRate if payload.vatRate is not None else float(company.get("defaultVatRate", 8.1))
     subtotal, vat_amount, total = _calc_totals(payload.items, vat_rate)
+    number, _ = await _next_doc_number(company, payload.type)
     inv = Invoice(
         **payload.dict(),
-        number=await _next_invoice_number(settings),
+        number=number,
         subtotal=subtotal, vatAmount=vat_amount, total=total,
     )
-    if vat_rate is not None:
-        inv.vatRate = vat_rate
+    inv.companyId = company["id"]
+    inv.vatRate = vat_rate
+    if not inv.currency:
+        inv.currency = company.get("currency", "CHF")
     await db.invoices.insert_one(inv.dict())
     return inv
 
@@ -852,11 +1166,12 @@ async def update_invoice(iid: str, payload: InvoiceIn, user=Depends(require_admi
     existing = await db.invoices.find_one({"id": iid})
     if not existing:
         raise HTTPException(404, "Rechnung nicht gefunden")
-    settings = await _get_invoice_settings()
-    vat_rate = payload.vatRate if payload.vatRate is not None else float(settings.get("defaultVatRate", 8.1))
+    company = await _get_company(payload.companyId or existing.get("companyId"))
+    vat_rate = payload.vatRate if payload.vatRate is not None else float(company.get("defaultVatRate", 8.1))
     subtotal, vat_amount, total = _calc_totals(payload.items, vat_rate)
     update = {
         **payload.dict(),
+        "companyId": company["id"],
         "subtotal": subtotal, "vatAmount": vat_amount, "total": total, "vatRate": vat_rate,
     }
     await db.invoices.update_one({"id": iid}, {"$set": update})
@@ -875,21 +1190,78 @@ async def invoice_pdf(iid: str, user=Depends(require_admin)):
     doc = await db.invoices.find_one({"id": iid})
     if not doc:
         raise HTTPException(404, "Rechnung nicht gefunden")
-    settings = await _get_invoice_settings()
-    settings.pop("key", None)
-    if not settings.get("iban") or not settings.get("companyName"):
-        raise HTTPException(400, "Bitte zuerst Rechnungseinstellungen ausfüllen (IBAN, Firmenname).")
+    company = await _get_company(doc.get("companyId"))
+    if not company.get("iban") or not company.get("name"):
+        raise HTTPException(400, "Bitte zuerst Firma vollständig ausfüllen (IBAN, Firmenname).")
+    qr_settings = _company_to_qr_settings(company)
     try:
-        pdf_bytes = await asyncio.to_thread(build_invoice_pdf, clean(doc), settings)
+        pdf_bytes = await asyncio.to_thread(build_invoice_pdf, clean(doc), qr_settings)
     except Exception as e:
         logger.exception("PDF generation failed")
         raise HTTPException(500, f"PDF konnte nicht erstellt werden: {e}")
-    filename = f"Rechnung-{doc.get('number', iid)}.pdf"
+    is_offer = doc.get("type") == "offer"
+    label = "Offerte" if is_offer else "Rechnung"
+    filename = f"{label}-{doc.get('number', iid)}.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={"Content-Disposition": f'inline; filename="{filename}"'},
     )
+
+
+@api_router.post("/admin/invoices/{iid}/send")
+async def send_invoice(iid: str, payload: SendDocPayload, user=Depends(require_admin)):
+    doc = await db.invoices.find_one({"id": iid})
+    if not doc:
+        raise HTTPException(404, "Rechnung nicht gefunden")
+    to_email = payload.to or doc.get("clientEmail")
+    if not to_email:
+        raise HTTPException(400, "Keine E-Mail-Adresse beim Kunden hinterlegt.")
+    company = await _get_company(doc.get("companyId"))
+    if not company.get("iban") or not company.get("name"):
+        raise HTTPException(400, "Bitte zuerst Firma vollständig ausfüllen (IBAN, Firmenname).")
+    if not _smtp_configured():
+        raise HTTPException(400, "SMTP ist nicht konfiguriert. Bitte SMTP_HOST, SMTP_USER, SMTP_PASSWORD und SMTP_FROM in backend/.env setzen.")
+
+    qr_settings = _company_to_qr_settings(company)
+    try:
+        pdf_bytes = await asyncio.to_thread(build_invoice_pdf, clean(doc), qr_settings)
+    except Exception as e:
+        logger.exception("PDF generation failed")
+        raise HTTPException(500, f"PDF konnte nicht erstellt werden: {e}")
+
+    is_offer = doc.get("type") == "offer"
+    label = "Offerte" if is_offer else "Rechnung"
+    number = doc.get("number") or iid
+    filename = f"{label}-{number}.pdf"
+    subject = payload.subject or f"{label} {number} – {company.get('name','')}"
+    greeting = (doc.get("clientName") or "Sehr geehrte Damen und Herren").split()[0]
+    default_msg = (
+        f"Sehr geehrte/r {greeting},\n\n"
+        f"im Anhang erhalten Sie {('unsere Offerte' if is_offer else 'unsere Rechnung')} Nr. {number}.\n"
+        f"{('Wir freuen uns auf Ihr positives Feedback.' if is_offer else 'Bitte begleichen Sie den Betrag innert der angegebenen Frist via beigefügtem QR-Code.')}\n\n"
+        f"Bei Fragen stehen wir Ihnen jederzeit gerne zur Verfügung.\n\n"
+        f"Freundliche Grüsse\n{company.get('name','')}"
+    )
+    body = payload.message or default_msg
+
+    try:
+        await asyncio.to_thread(
+            _send_mail_with_attachment,
+            to_email, subject, body,
+            (filename, pdf_bytes, "application/pdf"),
+            company.get("email") or None,
+            (payload.cc or "").strip() or None,
+        )
+    except Exception as e:
+        logger.exception("SMTP send failed")
+        raise HTTPException(500, f"E-Mail konnte nicht gesendet werden: {e}")
+
+    await db.invoices.update_one({"id": iid}, {"$set": {
+        "sentAt": now_utc(), "sentTo": to_email,
+        "status": doc.get("status") if doc.get("status") in ("paid",) else "sent",
+    }})
+    return {"ok": True, "sentTo": to_email}
 
 
 # ----------------------------------------------------------------------------

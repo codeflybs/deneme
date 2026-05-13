@@ -6,9 +6,10 @@ Swiss QR-bill payment slip at the bottom (10.5 cm x 21 cm).
 from __future__ import annotations
 
 import io
+import base64
 from datetime import datetime
 from decimal import Decimal
-from typing import Iterable
+from typing import Iterable, Optional
 
 from qrbill import QRBill
 from stdnum.ch import esr
@@ -18,10 +19,23 @@ from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import cm, mm
 from reportlab.pdfgen import canvas
 from reportlab.platypus import (
-    Paragraph, Table, TableStyle, SimpleDocTemplate, Spacer, KeepTogether,
+    Paragraph, Table, TableStyle, SimpleDocTemplate, Spacer, KeepTogether, Image,
 )
 from reportlab.lib.enums import TA_RIGHT, TA_LEFT
 from svglib.svglib import svg2rlg
+
+
+def _decode_logo(data_url: str) -> Optional[io.BytesIO]:
+    """Decode data:image/...;base64,xxx into BytesIO. Returns None on failure."""
+    if not data_url or not isinstance(data_url, str):
+        return None
+    try:
+        if data_url.startswith("data:") and "base64," in data_url:
+            b64 = data_url.split("base64,", 1)[1]
+            return io.BytesIO(base64.b64decode(b64))
+    except Exception:
+        return None
+    return None
 
 
 def _fmt_money(value, currency: str = "CHF") -> str:
@@ -152,10 +166,19 @@ def build_invoice_pdf(invoice: dict, settings: dict) -> bytes:
         buf, pagesize=A4,
         leftMargin=2 * cm, rightMargin=2 * cm,
         topMargin=2 * cm, bottomMargin=bottom_reserve,
-        title=f"Rechnung {invoice.get('number','')}",
+        title=f"{'Offerte' if invoice.get('type')=='offer' else 'Rechnung'} {invoice.get('number','')}",
         author=settings.get("companyName", "redwork.ch"),
     )
     story = []
+
+    # Logo (optional)
+    logo_buf = _decode_logo(settings.get("logo", ""))
+    logo_flowable = None
+    if logo_buf:
+        try:
+            logo_flowable = Image(logo_buf, width=4 * cm, height=2 * cm, kind="proportional")
+        except Exception:
+            logo_flowable = None
 
     # Header: company on left, invoice meta on right
     company_lines = [
@@ -169,21 +192,35 @@ def build_invoice_pdf(invoice: dict, settings: dict) -> bytes:
         company_lines.append(settings["companyEmail"])
     if settings.get("companyPhone"):
         company_lines.append(settings["companyPhone"])
+    if settings.get("companyWebsite"):
+        company_lines.append(settings["companyWebsite"])
 
+    is_offer = invoice.get("type") == "offer"
+    doc_title = "OFFERTE" if is_offer else "RECHNUNG"
     invoice_meta = [
-        f"<b>RECHNUNG</b>",
+        f"<b>{doc_title}</b>",
         f"Nr.: {invoice.get('number','-')}",
         f"Datum: {_fmt_date(invoice.get('issueDate') or datetime.utcnow())}",
-        f"Fällig: {_fmt_date(invoice.get('dueDate'))}",
     ]
+    if not is_offer:
+        invoice_meta.append(f"Fällig: {_fmt_date(invoice.get('dueDate'))}")
     if invoice.get("reference"):
         invoice_meta.append(f"Referenz: {invoice['reference']}")
 
-    header_data = [[
-        Paragraph("<br/>".join([l for l in company_lines if l]), h_small),
-        Paragraph("<br/>".join(invoice_meta), h_right),
-    ]]
-    header = Table(header_data, colWidths=[10 * cm, 7 * cm])
+    if logo_flowable:
+        # 3-column header: logo | company | meta
+        header_data = [[
+            logo_flowable,
+            Paragraph("<br/>".join([l for l in company_lines if l]), h_small),
+            Paragraph("<br/>".join(invoice_meta), h_right),
+        ]]
+        header = Table(header_data, colWidths=[4.5 * cm, 5.5 * cm, 7 * cm])
+    else:
+        header_data = [[
+            Paragraph("<br/>".join([l for l in company_lines if l]), h_small),
+            Paragraph("<br/>".join(invoice_meta), h_right),
+        ]]
+        header = Table(header_data, colWidths=[10 * cm, 7 * cm])
     header.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP")]))
     story.append(header)
     story.append(Spacer(1, 0.6 * cm))
@@ -269,12 +306,30 @@ def build_invoice_pdf(invoice: dict, settings: dict) -> bytes:
     # Render top half via SimpleDocTemplate to a temporary buffer, then merge with QR-bill on canvas.
     # Simpler approach: use the SimpleDocTemplate and add QR-bill via afterFlowable callback.
 
+    is_offer = invoice.get("type") == "offer"
+
+    if is_offer:
+        # For offers: no QR-bill, give back the bottom area as content
+        # We rebuild doc with default bottom margin
+        doc2 = SimpleDocTemplate(
+            buf, pagesize=A4,
+            leftMargin=2 * cm, rightMargin=2 * cm,
+            topMargin=2 * cm, bottomMargin=2 * cm,
+            title=f"Offerte {invoice.get('number','')}",
+            author=settings.get("companyName", "redwork.ch"),
+        )
+        # Append signature block for offers
+        story.append(Spacer(1, 1 * cm))
+        story.append(Paragraph("<b>Gültigkeit:</b> 30 Tage ab Ausstellungsdatum.", h_small))
+        story.append(Spacer(1, 0.5 * cm))
+        story.append(Paragraph("Wir freuen uns auf Ihre Auftragserteilung.", h_small))
+        doc2.build(story)
+        return buf.getvalue()
+
     qrbill_drawing = _qrbill_drawing(invoice, settings)
 
     def _draw_qrbill(canv: canvas.Canvas, _doc):
-        # Place QR-bill at the bottom of the page (10.5cm height, full A4 width).
         qrbill_drawing.scale(1, 1)
-        # qrbill default size is 210mm x 105mm, we want it at y=0..10.5cm
         qrbill_drawing.drawOn(canv, 0, 0)
 
     doc.build(story, onFirstPage=_draw_qrbill, onLaterPages=_draw_qrbill)
