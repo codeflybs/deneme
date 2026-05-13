@@ -115,8 +115,13 @@ export default function InvoiceEditor({ mode = "invoice" }) {
       const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
       if (action === "preview") {
         const html = await r.text();
-        const w = window.open("", "_blank");
-        if (w) { w.document.open(); w.document.write(html); w.document.close(); }
+        const blob = new Blob([html], { type: "text/html; charset=utf-8" });
+        const blobUrl = URL.createObjectURL(blob);
+        const w = window.open(blobUrl, "_blank", "noopener,noreferrer");
+        if (!w) {
+          setFeedback({ type: "err", text: "Popup blockiert. Bitte Popups erlauben." });
+        }
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
       } else {
         if (!r.ok) {
           let msg = `HTTP ${r.status}`; try { msg = (await r.json()).detail || msg; } catch (e) { /* ignore */ }

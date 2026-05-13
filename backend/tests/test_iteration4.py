@@ -17,8 +17,9 @@ import requests
 BASE_URL = os.environ.get("REACT_APP_BACKEND_URL", "https://script-runner-74.preview.emergentagent.com").rstrip("/")
 API = f"{BASE_URL}/api"
 
-ADMIN_USER = "admin"
-ADMIN_PASS = "Blevh4np1@@"
+ADMIN_USER = os.environ.get("TEST_ADMIN_USER", "admin")
+ADMIN_PASS = os.environ.get("TEST_ADMIN_PASSWORD", "Blevh4np1@@")
+TEST_USER_PASSWORD = os.environ.get("TEST_USER_PASSWORD", "Passw0rd!")
 
 
 @pytest.fixture(scope="module")
@@ -39,7 +40,7 @@ def admin_headers(http):
 def new_customer(http):
     """Create a NEW customer (no address) per iteration request."""
     email = f"TEST_iter4_{uuid.uuid4().hex[:8]}@example.com"
-    password = "Passw0rd!"
+    password = TEST_USER_PASSWORD
     r = http.post(f"{API}/auth/register", json={
         "email": email, "password": password,
         "firstName": "Iter4", "lastName": "Tester",

@@ -58,9 +58,18 @@ export default function InvoiceList({ kind = "invoice" }) {
     fetch(url, { headers: { Authorization: `Bearer ${token}` } })
       .then((r) => r.text())
       .then((html) => {
-        const w = window.open("", "_blank");
-        if (w) { w.document.open(); w.document.write(html); w.document.close(); }
-      });
+        // Use a Blob URL instead of document.write to avoid XSS-class
+        // warnings and isolate the preview from the parent document context.
+        const blob = new Blob([html], { type: "text/html; charset=utf-8" });
+        const blobUrl = URL.createObjectURL(blob);
+        const w = window.open(blobUrl, "_blank", "noopener,noreferrer");
+        if (!w) {
+          setFeedback({ type: "err", text: "Popup blockiert. Bitte Popups erlauben." });
+        }
+        // Revoke after a delay so the new window has time to load
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      })
+      .catch((e) => setFeedback({ type: "err", text: `Vorschau-Fehler: ${e.message}` }));
   };
 
   const downloadPDF = (id, number) => {

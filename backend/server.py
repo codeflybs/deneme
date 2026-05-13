@@ -678,6 +678,7 @@ async def require_admin(token: Optional[str] = Depends(oauth2_scheme)):
     """Validate admin token and return admin user info."""
     if not token:
         raise HTTPException(status_code=401, detail="Nicht authentifiziert")
+    username: Optional[str] = None
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
         username = payload.get("sub")
@@ -1363,7 +1364,7 @@ async def customer_dashboard(user=Depends(require_customer)):
     return {
         "activeOrders": [clean(o) for o in active_orders],
         "recentOrders": [clean(o) for o in recent_orders],
-        "openTickets": [clean(o) for o in open_tickets],
+        "openTickets": [clean(tk) for tk in open_tickets],
         "invoices": [clean(inv) for inv in invoices],
         "recentActivities": activities[:5]
     }
@@ -2113,6 +2114,7 @@ async def invoice_pdf(iid: str, user=Depends(require_admin)):
     settings = _legacy_settings_compat(company)
     doc_type = doc.get("type", "invoice")
     _validate_for_pdf(doc, settings, doc_type)
+    pdf_bytes: bytes = b""
     try:
         if doc_type == "offer":
             pdf_bytes = await asyncio.to_thread(build_offer_pdf, clean(doc), settings)
@@ -2123,6 +2125,8 @@ async def invoice_pdf(iid: str, user=Depends(require_admin)):
     except Exception as e:
         logger.exception("PDF generation failed")
         raise HTTPException(500, f"PDF konnte nicht erstellt werden: {e}")
+    if not pdf_bytes:
+        raise HTTPException(500, "PDF konnte nicht erstellt werden: leeres Dokument")
     label = "Offerte" if doc_type == "offer" else "Rechnung"
     filename = f"{label}-{doc.get('number', iid)}.pdf"
     return Response(

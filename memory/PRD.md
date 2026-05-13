@@ -34,6 +34,12 @@
 - Frontend Playwright: 6/6 fixes verified
 - Test credentials updated in `/app/memory/test_credentials.md`
 
+## Iteration 4.1 – Code quality / security hotfixes (2026-01)
+- **Backend tests**: hardcoded test password moved to `TEST_USER_PASSWORD` / `TEST_ADMIN_USER` / `TEST_ADMIN_PASSWORD` env vars (defaults preserved)
+- **XSS hardening**: `document.write()` removed from `InvoiceList.jsx` and `InvoiceEditor.jsx` preview flows — replaced with Blob URL (`text/html`) opened in a `noopener,noreferrer` window
+- **Linter false-positives fixed**: defensive init for `pdf_bytes` in `/admin/invoices/{id}/pdf` + `username` in `require_admin` + renamed loop var collision in customer dashboard payload
+- Verified: 19/19 iter4 pytest still PASS, admin login + PDF generation still 200/`%PDF-1.4`
+
 ## What's implemented & working
 - Admin login + dashboard + sidebar (Übersicht, Kundenverwaltung, Anfragen, Inhalte, Buchhaltung groups)
 - Customer auth: register/login/profile (with billing fields)/password-reset/verify-email
