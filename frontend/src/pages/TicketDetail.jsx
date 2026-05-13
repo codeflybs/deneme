@@ -95,11 +95,11 @@ export default function TicketDetail() {
             <CardContent className="p-6">
               <div className="flex items-start gap-3">
                 <div className="w-10 h-10 bg-blue-500 rounded-full flex items-center justify-center text-white font-semibold">
-                  {user.firstName[0]}{user.lastName[0]}
+                  {(user?.firstName?.[0] || "?")}{(user?.lastName?.[0] || "")}
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2 mb-2">
-                    <span className="font-semibold">{user.firstName} {user.lastName}</span>
+                    <span className="font-semibold">{user?.firstName || "Kunde"} {user?.lastName || ""}</span>
                     <span className="text-sm text-gray-500">
                       {new Date(ticket.createdAt).toLocaleString('de-DE')}
                     </span>

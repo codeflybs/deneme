@@ -505,6 +505,10 @@ class UserUpdateIn(BaseModel):
     lastName: Optional[str] = None
     company: Optional[str] = None
     phone: Optional[str] = None
+    street: Optional[str] = None
+    zip: Optional[str] = None
+    city: Optional[str] = None
+    country: Optional[str] = None
 
 
 class PasswordResetRequestIn(BaseModel):
@@ -570,11 +574,24 @@ def user_doc_to_response(doc: dict) -> dict:
         "lastName": doc.get("lastName"),
         "company": doc.get("company"),
         "phone": doc.get("phone"),
+        "street": doc.get("street", ""),
+        "zip": doc.get("zip", ""),
+        "city": doc.get("city", ""),
+        "country": doc.get("country", "CH"),
         "emailVerified": doc.get("emailVerified", False),
         "createdAt": doc.get("createdAt"),
         "lastLogin": doc.get("lastLogin"),
-        "role": doc.get("role", "customer")
+        "role": doc.get("role", "customer"),
+        "profileComplete": _is_profile_complete(doc),
     }
+
+
+def _is_profile_complete(doc: dict) -> bool:
+    """Check if customer has filled required billing fields for purchase."""
+    if not doc:
+        return False
+    required = ["firstName", "lastName", "phone", "street", "zip", "city"]
+    return all((doc.get(k) or "").strip() for k in required)
 
 
 # ----- Order (Customer Orders) -----
@@ -640,6 +657,11 @@ class InvoiceTemplate(InvoiceTemplateIn):
 # ----- Reorder payload -----
 class ReorderIn(BaseModel):
     ids: List[str]
+
+
+# ----- Status update payload (used for orders, invoices, tickets) -----
+class StatusIn(BaseModel):
+    status: str
 
 
 # ----------------------------------------------------------------------------
@@ -993,18 +1015,16 @@ async def customer_me(user: dict = Depends(require_customer)):
 async def update_profile(payload: UserUpdateIn, user: dict = Depends(require_customer)):
     """Update customer profile."""
     update_data = {}
-    if payload.firstName:
-        update_data["firstName"] = payload.firstName
-    if payload.lastName:
-        update_data["lastName"] = payload.lastName
+    for field in ("firstName", "lastName", "phone", "street", "zip", "city", "country"):
+        v = getattr(payload, field, None)
+        if v is not None:
+            update_data[field] = v
     if payload.company is not None:
         update_data["company"] = payload.company
-    if payload.phone is not None:
-        update_data["phone"] = payload.phone
-    
+
     if update_data:
         await db.users.update_one({"_id": user["id"]}, {"$set": update_data})
-    
+
     # Return updated user
     updated = await db.users.find_one({"_id": user["id"]})
     return user_doc_to_response(updated)
@@ -1118,21 +1138,44 @@ async def list_products():
     return products
 
 
+@api_router.get("/auth/profile-status")
+async def profile_status(user: dict = Depends(require_customer)):
+    """Returns whether the customer profile has all required billing fields."""
+    doc = await db.users.find_one({"_id": user["id"]})
+    complete = _is_profile_complete(doc) if doc else False
+    missing = []
+    if doc:
+        for field, label in [("firstName", "Vorname"), ("lastName", "Nachname"),
+                             ("phone", "Telefon"), ("street", "Strasse"),
+                             ("zip", "PLZ"), ("city", "Stadt")]:
+            if not (doc.get(field) or "").strip():
+                missing.append({"field": field, "label": label})
+    return {"complete": complete, "missing": missing}
+
+
 # ----------------------------------------------------------------------------
 # Routes : Customer Orders
 # ----------------------------------------------------------------------------
 @api_router.post("/orders", response_model=Order)
 async def create_order(payload: OrderIn, user=Depends(require_customer)):
+    # Enforce billing profile completeness BEFORE creating any order
+    doc = await db.users.find_one({"_id": user["id"]})
+    if not _is_profile_complete(doc):
+        raise HTTPException(
+            status_code=400,
+            detail="Bitte vervollständigen Sie zuerst Ihr Profil (Vorname, Nachname, Telefon, Strasse, PLZ, Stadt) bevor Sie eine Bestellung aufgeben.",
+        )
+
     product = await db.products.find_one({"id": payload.productId})
     if not product:
         raise HTTPException(404, "Produkt nicht gefunden")
-    
+
     price = product["unitPrice"]
     if payload.duration == "yearly":
         price *= 12 * 0.9  # 10% discount for yearly
-    
+
     total = price * payload.quantity
-    
+
     order = Order(
         productId=payload.productId,
         duration=payload.duration,
@@ -1140,12 +1183,12 @@ async def create_order(payload: OrderIn, user=Depends(require_customer)):
         userId=user["id"],
         total=total
     )
-    
+
     await db.orders.insert_one(order.dict())
-    
+
     # Broadcast notification
     await manager.broadcast(f"Neue Bestellung: {product['name']} von {user['firstName']} {user['lastName']}")
-    
+
     return order
 
 
@@ -1615,9 +1658,17 @@ async def list_orders(user=Depends(require_admin)):
 
 
 @api_router.patch("/admin/orders/{order_id}")
-async def update_order(order_id: str, status: str, user=Depends(require_admin)):
-    await db.orders.update_one({"id": order_id}, {"$set": {"status": status}})
-    return {"message": "Bestellung aktualisiert"}
+async def update_order(order_id: str, payload: StatusIn, user=Depends(require_admin)):
+    allowed = {"pending", "in_progress", "paid", "active", "cancelled", "declined", "expired"}
+    if payload.status not in allowed:
+        raise HTTPException(400, f"Status nicht erlaubt: {payload.status}")
+    update = {"status": payload.status}
+    if payload.status == "active":
+        update["activatedAt"] = now_utc()
+    res = await db.orders.update_one({"id": order_id}, {"$set": update})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Bestellung nicht gefunden")
+    return {"ok": True, "status": payload.status}
 
 
 # ----------------------------------------------------------------------------
@@ -1686,9 +1737,14 @@ async def add_admin_ticket_reply(ticket_id: str, payload: TicketReplyIn, user=De
 
 
 @api_router.patch("/admin/tickets/{ticket_id}")
-async def update_ticket_status(ticket_id: str, status: str, user=Depends(require_admin)):
-    await db.tickets.update_one({"id": ticket_id}, {"$set": {"status": status, "updatedAt": now_utc()}})
-    return {"message": "Ticket aktualisiert"}
+async def update_ticket_status(ticket_id: str, payload: StatusIn, user=Depends(require_admin)):
+    allowed = {"open", "in_progress", "answered", "closed"}
+    if payload.status not in allowed:
+        raise HTTPException(400, f"Status nicht erlaubt: {payload.status}")
+    res = await db.tickets.update_one({"id": ticket_id}, {"$set": {"status": payload.status, "updatedAt": now_utc()}})
+    if res.matched_count == 0:
+        raise HTTPException(404, "Ticket nicht gefunden")
+    return {"ok": True, "status": payload.status}
 
 
 # ----------------------------------------------------------------------------
@@ -2161,10 +2217,6 @@ async def send_offer(iid: str, payload: InvoiceSendIn, user=Depends(require_admi
 async def mark_paid(iid: str, user=Depends(require_admin)):
     await db.invoices.update_one({"id": iid}, {"$set": {"status": "paid", "paidAt": now_utc()}})
     return {"ok": True}
-
-
-class StatusIn(BaseModel):
-    status: str
 
 
 @api_router.patch("/admin/invoices/{iid}/status")

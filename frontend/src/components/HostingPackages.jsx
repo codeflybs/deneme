@@ -1,10 +1,12 @@
-import React, { useMemo, useState } from "react";
-import { Check, ArrowRight, Loader2, X, Smartphone, CreditCard, Copy, ShieldCheck, Gavel, Clock, Globe2, TrendingUp, LockKeyhole } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import { Check, ArrowRight, Loader2, X, Smartphone, CreditCard, Copy, ShieldCheck, Gavel, Clock, Globe2, TrendingUp, LockKeyhole, UserCog } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useModals } from "../contexts/ModalContext";
+import { useAuth } from "../contexts/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import * as Slider from "@radix-ui/react-slider";
 import { loadStripe } from "@stripe/stripe-js";
+import { toast } from "sonner";
 import api from "../api";
 
 const BASE_HOSTING_PLANS = [
@@ -164,9 +166,37 @@ export default function HostingPackages() {
     location: "Frankfurt",
   });
   const { openQuote } = useModals();
+  const { user, isCustomer } = useAuth();
   const navigate = useNavigate();
+  const [profileMissing, setProfileMissing] = useState(null); // null = unknown, [] = complete, [fields] = incomplete
+  const [profileGate, setProfileGate] = useState(false);
+
+  useEffect(() => {
+    if (!isCustomer) {
+      setProfileMissing(null);
+      return;
+    }
+    api
+      .get("/auth/profile-status")
+      .then((res) => setProfileMissing(res.data?.missing || []))
+      .catch(() => setProfileMissing(null));
+  }, [isCustomer, user?.id]);
+
+  const ensureProfile = () => {
+    if (!isCustomer) {
+      toast.error("Bitte zuerst einloggen, um den Kauf abzuschliessen.");
+      navigate("/login");
+      return false;
+    }
+    if (profileMissing && profileMissing.length > 0) {
+      setProfileGate(true);
+      return false;
+    }
+    return true;
+  };
 
   const handlePaymentMethod = (planId, price) => {
+    if (!ensureProfile()) return;
     setSelectedPlanForPayment({ planId, price });
     setPaymentModal(true);
   };
@@ -180,7 +210,7 @@ export default function HostingPackages() {
     try {
       const publishableKey = process.env.REACT_APP_STRIPE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_STRIPE_PUBLIC_KEY;
       if (!publishableKey) {
-        alert("Stripe Public Key fehlt. Bitte .env prüfen oder TWINT verwenden.");
+        toast.error("Stripe Public Key fehlt. Bitte TWINT-Zahlung verwenden.");
         return;
       }
       const stripe = await loadStripe(publishableKey);
@@ -195,19 +225,40 @@ export default function HostingPackages() {
       const result = await stripe.redirectToCheckout({ sessionId });
 
       if (result.error) {
-        alert("Fehler: " + result.error.message);
+        toast.error("Stripe-Fehler: " + result.error.message);
       }
     } catch (error) {
-      alert("Checkout fehlgeschlagen: " + (error.response?.data?.detail || error.message));
+      toast.error("Checkout fehlgeschlagen: " + (error.response?.data?.detail || error.message));
     } finally {
       setLoadingCheckout(null);
     }
   };
 
+  const buildTwintLink = (phone, message) => {
+    const cleaned = String(phone).replace(/[^\d+]/g, "");
+    const encoded = encodeURIComponent(message);
+    const isIOS = typeof navigator !== "undefined" && /iPad|iPhone|iPod/.test(navigator.userAgent || "");
+    // iOS prefers `&body=`, Android/Desktop typically accept `?body=`
+    return isIOS ? `sms:${cleaned}&body=${encoded}` : `sms:${cleaned}?body=${encoded}`;
+  };
+
   const handleTwintCheckout = () => {
-    const message = `TWINT Zahlung für ${selectedPlanForPayment.planId} / Referenz RW-${String(selectedPlanForPayment.planId).toUpperCase()}-${Date.now().toString().slice(-5)} / CHF ${selectedPlanForPayment.price}`;
-    const encodedMessage = encodeURIComponent(message);
-    window.open(`sms:0766106108?body=${encodedMessage}`);
+    if (!selectedPlanForPayment) return;
+    const reference = `RW-${String(selectedPlanForPayment.planId).toUpperCase()}-${Math.round(selectedPlanForPayment.price * 100)}`;
+    const message = `TWINT Zahlung – Referenz: ${reference} / Produkt: ${selectedPlanForPayment.planId} / Betrag: CHF ${selectedPlanForPayment.price}`;
+    const link = buildTwintLink("0766106108", message);
+    try {
+      // Use anchor click for better mobile compatibility instead of window.open
+      const a = document.createElement("a");
+      a.href = link;
+      a.rel = "noopener";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      toast.success("TWINT-Nachricht vorbereitet. Bitte Zahlung mit der Referenz absenden.");
+    } catch (e) {
+      toast.error("TWINT konnte nicht geöffnet werden. Bitte Zahlung manuell über TWINT App durchführen.");
+    }
   };
 
   const twintReference = selectedPlanForPayment ? `RW-${String(selectedPlanForPayment.planId).toUpperCase()}-${Math.round(selectedPlanForPayment.price * 100)}` : "RW-HOSTING";
@@ -502,8 +553,8 @@ export default function HostingPackages() {
                 </div>
                 <div className="mt-5 rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100">Vertragsübernahme pauschal: CHF {auction.transferFee}. Referenz: {auction.reference}</div>
                 <div className="mt-6 grid grid-cols-2 gap-3">
-                  <button onClick={() => { setBidAmount(auction.currentBid + 50); setBidModal(auction); }} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold hover:bg-white/10">Gebot abgeben</button>
-                  <button onClick={() => { setSelectedPlanForPayment({ planId: auction.domain, price: auction.buyNow }); setPaymentModal(true); }} className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-600">Kaufen</button>
+                  <button onClick={() => { if (!ensureProfile()) return; setBidAmount(auction.currentBid + 50); setBidModal(auction); }} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-bold hover:bg-white/10">Gebot abgeben</button>
+                  <button onClick={() => { if (!ensureProfile()) return; setSelectedPlanForPayment({ planId: auction.domain, price: auction.buyNow }); setPaymentModal(true); }} className="rounded-2xl bg-emerald-500 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-600">Kaufen</button>
                 </div>
               </article>
             ))}
@@ -653,6 +704,52 @@ export default function HostingPackages() {
               <input type="number" min={bidModal.currentBid + 50} value={bidAmount || bidModal.currentBid + 50} onChange={(e) => setBidAmount(Number(e.target.value))} className="mt-2 w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-4 text-2xl font-black outline-none focus:border-emerald-400" />
               <div className="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/10 p-4 text-sm text-amber-100">Teilnahme erst nach Registrierung/Login. Nach Auktionsgewinn wird automatisch eine Rechnung mit Zahlungsoption Stripe oder TWINT erstellt.</div>
               <button onClick={() => { const price = Math.max(Number(bidAmount || 0), bidModal.currentBid + 50) + bidModal.transferFee; setSelectedPlanForPayment({ planId: `Gebot ${bidModal.domain}`, price }); setBidModal(null); setPaymentModal(true); }} className="mt-5 w-full rounded-2xl bg-emerald-500 px-5 py-4 font-black text-white hover:bg-emerald-600">Gebot bestätigen und Zahlungsoption wählen</button>
+            </motion.div>
+          </motion.div>
+        )}
+        {profileGate && (
+          <motion.div
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-md p-4"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setProfileGate(false)}
+            data-testid="profile-gate-modal"
+          >
+            <motion.div
+              className="relative w-full max-w-md rounded-3xl bg-white p-7 shadow-2xl"
+              initial={{ scale: 0.92, y: 20, opacity: 0 }}
+              animate={{ scale: 1, y: 0, opacity: 1 }}
+              exit={{ scale: 0.92, opacity: 0 }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button onClick={() => setProfileGate(false)} className="absolute top-4 right-4 text-slate-400 hover:text-slate-700">
+                <X size={22} />
+              </button>
+              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[#E63946]/10 text-[#E63946]">
+                <UserCog size={28} />
+              </div>
+              <h3 className="mt-5 text-2xl font-extrabold text-slate-950">Profil vervollständigen</h3>
+              <p className="mt-2 text-slate-600">Für die Bestellung benötigen wir noch folgende Angaben für Ihre Rechnung:</p>
+              <ul className="mt-4 space-y-1 text-sm">
+                {(profileMissing || []).map((m) => (
+                  <li key={m.field} className="flex items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 text-amber-900">
+                    <span className="h-2 w-2 rounded-full bg-amber-400" /> {m.label}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex gap-3">
+                <button onClick={() => setProfileGate(false)} className="flex-1 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                  Später
+                </button>
+                <button
+                  onClick={() => { setProfileGate(false); navigate("/profile"); }}
+                  data-testid="profile-gate-cta"
+                  className="flex-1 rounded-2xl bg-[#E63946] px-4 py-3 text-sm font-extrabold text-white hover:bg-[#c5303d]"
+                >
+                  Profil bearbeiten
+                </button>
+              </div>
             </motion.div>
           </motion.div>
         )}

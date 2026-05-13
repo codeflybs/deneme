@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import "./App.css";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { ArrowUp } from "lucide-react";
+import { Toaster } from "sonner";
 
 import { ModalProvider } from "./contexts/ModalContext";
 import { AuthProvider } from "./contexts/AuthContext";
@@ -56,6 +57,7 @@ import Customers from "./pages/admin/Customers";
 import Orders from "./pages/admin/Orders";
 import Tickets from "./pages/admin/Tickets";
 import SaaSPlatform from "./pages/admin/SaaSPlatform";
+import DomainAuctionsAdmin from "./pages/admin/DomainAuctionsAdmin";
 
 function PublicSite() {
   const [scrolled, setScrolled] = useState(false);
@@ -106,6 +108,7 @@ function App() {
       <BrowserRouter>
         <AuthProvider>
           <ModalProvider>
+            <Toaster richColors position="top-right" closeButton />
             <Routes>
               <Route path="/" element={<PublicSite />} />
               <Route path="/hosting" element={<PublicSite />} />
@@ -132,6 +135,7 @@ function App() {
                 <Route path="orders" element={<Orders />} />
                 <Route path="tickets" element={<Tickets />} />
                 <Route path="platform" element={<SaaSPlatform />} />
+                <Route path="domain-auctions" element={<DomainAuctionsAdmin />} />
                 <Route path="quotes" element={<Quotes />} />
                 <Route path="contacts" element={<Contacts />} />
                 <Route path="projects" element={<ProjectsAdmin />} />

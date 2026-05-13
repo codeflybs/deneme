@@ -50,7 +50,7 @@ const groups = [
       { to: "/admin/companies", label: "Firmen / Logos", icon: Building2 },
       { to: "/admin/hosting", label: "Hosting-Pakete", icon: Server },
       { to: "/admin/products", label: "Produkte / Katalog", icon: Package },
-      { to: "/admin/platform", label: "Domain Auktionen", icon: Gavel },
+      { to: "/admin/domain-auctions", label: "Domain Auktionen", icon: Gavel },
       { to: "/admin/invoices", label: "Rechnungen", icon: Receipt },
       { to: "/admin/offers", label: "Offerten", icon: FileSignature },
       { to: "/admin/invoice-templates", label: "Rechnungs-Vorlagen", icon: FileText },

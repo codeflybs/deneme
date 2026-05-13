@@ -11,7 +11,11 @@ export default function Profile() {
     firstName: user?.firstName || "",
     lastName: user?.lastName || "",
     company: user?.company || "",
-    phone: user?.phone || ""
+    phone: user?.phone || "",
+    street: user?.street || "",
+    zip: user?.zip || "",
+    city: user?.city || "",
+    country: user?.country || "CH"
   });
 
   const [error, setError] = useState("");
@@ -54,7 +58,11 @@ export default function Profile() {
         firstName: form.firstName,
         lastName: form.lastName,
         company: form.company,
-        phone: form.phone
+        phone: form.phone,
+        street: form.street,
+        zip: form.zip,
+        city: form.city,
+        country: form.country
       });
       setSuccess("Profil erfolgreich aktualisiert!");
     } catch (err) {
@@ -165,16 +173,48 @@ export default function Profile() {
                 />
               </label>
               <label className="block text-sm font-semibold text-[#0f172a]">
-                Telefon (optional)
+                Telefon <span className="text-[#E63946]">*</span>
                 <input
                   type="tel"
                   name="phone"
                   value={form.phone}
                   onChange={handleChange}
                   disabled={loading}
+                  data-testid="profile-phone"
                   className="mt-2 w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-2 text-sm text-[#0f172a] focus:border-[#E63946] focus:bg-white outline-none disabled:opacity-50 transition"
                 />
               </label>
+            </div>
+
+            {/* Billing address */}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/60 p-5">
+              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-700">Rechnungsadresse <span className="text-[#E63946]">*</span></h3>
+              <p className="mt-1 text-xs text-slate-500">Wird für Rechnungen und Hosting/Domain-Käufe benötigt.</p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <label className="block text-sm font-semibold text-[#0f172a] sm:col-span-2">
+                  Strasse & Nr.
+                  <input type="text" name="street" value={form.street} onChange={handleChange} disabled={loading} data-testid="profile-street" className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm focus:border-[#E63946] outline-none" />
+                </label>
+                <label className="block text-sm font-semibold text-[#0f172a]">
+                  PLZ
+                  <input type="text" name="zip" value={form.zip} onChange={handleChange} disabled={loading} data-testid="profile-zip" className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm focus:border-[#E63946] outline-none" />
+                </label>
+                <label className="block text-sm font-semibold text-[#0f172a]">
+                  Stadt
+                  <input type="text" name="city" value={form.city} onChange={handleChange} disabled={loading} data-testid="profile-city" className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm focus:border-[#E63946] outline-none" />
+                </label>
+                <label className="block text-sm font-semibold text-[#0f172a]">
+                  Land
+                  <select name="country" value={form.country} onChange={handleChange} disabled={loading} data-testid="profile-country" className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm focus:border-[#E63946] outline-none">
+                    <option value="CH">Schweiz</option>
+                    <option value="DE">Deutschland</option>
+                    <option value="AT">Österreich</option>
+                    <option value="FR">Frankreich</option>
+                    <option value="IT">Italien</option>
+                    <option value="LI">Liechtenstein</option>
+                  </select>
+                </label>
+              </div>
             </div>
 
             {/* Error Alert */}

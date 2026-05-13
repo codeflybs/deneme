@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 4: Verified 6 critical fixes for redwork.ch. 19/19 backend pytest assertions pass (test_iteration4.py). Frontend Playwright flows pass: profile-gate modal opens for incomplete profile, navigates to /profile via CTA; profile billing fields (street/zip/city/country/phone) present with correct data-testids and persist; admin sidebar 'Domain Auktionen' link routes to /admin/domain-auctions and the new page renders auction data; Admin Orders page loads without '[object Object]' text. Backend: profile-status, order gating (400 German message), profile update with address, PATCH /admin/orders/{id} JSON body for all 7 status values + invalid 400, PATCH /admin/tickets/{id} JSON body all work.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Admin sidebar navigation", "issues": ["Two 403 console errors observed on /admin pages (resource calls). UI still functions, but should be investigated to remove noise."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iteration4.py",
+    "/app/test_reports/pytest/iter4_results.xml"
+  ],
+  "action_items": [
+    "Optional: investigate 2x 403 console errors on /admin pages (resource calls returning 403). Does not block functionality."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/src/components/HostingPackages.jsx is 760 lines and contains modals, plan rendering, bid logic, profile gate, TWINT/Stripe logic. Recommend splitting into sub-components for maintainability.",
+    "Customer-side token uses sessionStorage with key 'redwork_admin_token' which is confusingly named (used for both admin and customer). Consider renaming to 'redwork_token'.",
+    "PATCH /admin/orders/{id} validation rejects unknown statuses with 400 (good). Backend correctly accepts JSON body via StatusIn pydantic model.",
+    "_is_profile_complete helper centralizes logic — good. Make sure registration default-sets profileComplete=false (verified true)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iteration4.py (new)"
+  ],
+  "success_rate": {"backend": "100% (19/19)", "frontend": "100% (all 6 fixes verified)"},
+  "test_credentials": "Admin: admin / Blevh4np1@@. Customer for E2E: created dynamically per run (TEST_iter4_*@example.com / Passw0rd! and uiteste2e_*@test.ch / Passw0rd!).",
+  "seed_data_creation": "Test created ephemeral customers via /api/auth/register (incomplete profile) used to test profile-gate flow.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_iteration4.py covers profile-status, order gating, profile update, admin status patches. Combine with existing /app/backend/tests/test_backend.py for full regression. UI testid coverage on profile page: profile-street, profile-zip, profile-city, profile-country, profile-phone. Profile-gate modal testids: profile-gate-modal, profile-gate-cta. Admin sidebar uses standard <a> links (get_by_role('link', name='Domain Auktionen')). Note: customer token is stored in sessionStorage under key 'redwork_admin_token' (api.js TOKEN_KEY).",
+  "rca of the issue": "N/A — no issues found in iteration 4. All 6 fixes verified working end-to-end."
+}
