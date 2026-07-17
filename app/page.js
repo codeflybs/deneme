@@ -8,6 +8,13 @@ import {
   ChevronDown, Play, Award, Truck, Wrench, Settings, Check, Globe, Instagram,
   Youtube, MessageCircle, ArrowUp, Sparkles, CircleDot, Clock, Users, Leaf
 } from 'lucide-react';
+import Link from 'next/link';
+import Header from '@/components/Header';
+import Footer from '@/components/Footer';
+import CartDrawer from '@/components/CartDrawer';
+import ProductCard from '@/components/ProductCard';
+import { useCartStore } from '@/lib/stores/cart';
+import { useWishlistStore } from '@/lib/stores/wishlist';
 
 // ============================================================
 // ANIMATION VARIANTS
@@ -83,97 +90,6 @@ function AnimatedCounter({ target, suffix = '', prefix = '' }) {
     <span ref={ref}>
       {prefix}{count.toLocaleString('de-CH')}{suffix}
     </span>
-  );
-}
-
-// ============================================================
-// PRODUCT CARD
-// ============================================================
-function ProductCard({ product, index }) {
-  const [isHovered, setIsHovered] = useState(false);
-
-  return (
-    <motion.div
-      variants={fadeUp}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="group relative rounded-2xl overflow-hidden bg-gradient-to-b from-white/[0.06] to-white/[0.02] border border-white/[0.06] hover:border-emerald-500/30 transition-all duration-500"
-    >
-      {product.badge && (
-        <div className="absolute top-4 left-4 z-10">
-          <span className={`px-3 py-1 rounded-full text-xs font-semibold tracking-wider uppercase ${
-            product.badge === 'Bestseller' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
-            product.badge === 'Neu' ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' :
-            product.badge === 'Premium' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
-            product.badge === 'Angebot' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
-            'bg-white/10 text-white/80 border border-white/20'
-          }`}>
-            {product.badge}
-          </span>
-        </div>
-      )}
-
-      <div className="absolute top-4 right-4 z-10 flex gap-2">
-        <button className="w-9 h-9 rounded-full glass flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-white/10">
-          <Heart className="w-4 h-4" />
-        </button>
-      </div>
-
-      <div className="relative aspect-[4/3] overflow-hidden">
-        <motion.img
-          src={product.image + '?w=600&h=450&fit=crop&auto=format'}
-          alt={product.name}
-          className="w-full h-full object-cover"
-          animate={{ scale: isHovered ? 1.08 : 1 }}
-          transition={{ duration: 0.6, ease: 'easeOut' }}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0a0a0a] via-transparent to-transparent" />
-      </div>
-
-      <div className="p-6 relative">
-        <p className="text-xs text-white/40 uppercase tracking-[0.2em] mb-2">{product.category.replace('-', ' ')}</p>
-        <h3 className="text-xl font-bold mb-2 group-hover:text-emerald-400 transition-colors">{product.name}</h3>
-        <p className="text-sm text-white/50 mb-4 line-clamp-2">{product.shortDescription}</p>
-
-        <div className="flex items-center gap-4 mb-4 text-xs text-white/40">
-          <span className="flex items-center gap-1"><Battery className="w-3.5 h-3.5 text-emerald-500" />{product.specs?.range}</span>
-          <span className="flex items-center gap-1"><Gauge className="w-3.5 h-3.5 text-cyan-500" />{product.specs?.topSpeed}</span>
-          <span className="flex items-center gap-1"><Zap className="w-3.5 h-3.5 text-amber-500" />{product.specs?.motor}</span>
-        </div>
-
-        <div className="flex items-center gap-2 mb-4">
-          {product.colors?.map((c, i) => (
-            <div key={i} className="w-5 h-5 rounded-full border-2 border-white/10" style={{ backgroundColor: c.hex }} title={c.name} />
-          ))}
-        </div>
-
-        <div className="flex items-end justify-between">
-          <div>
-            <div className="flex items-baseline gap-2">
-              <span className="text-2xl font-bold">CHF {product.price?.toLocaleString('de-CH')}</span>
-              {product.originalPrice && (
-                <span className="text-sm text-white/30 line-through">CHF {product.originalPrice?.toLocaleString('de-CH')}</span>
-              )}
-            </div>
-            <p className="text-xs text-emerald-400 mt-1">ab CHF {product.monthlyPayment}.-/Mt.</p>
-          </div>
-          <motion.button
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            className="w-10 h-10 rounded-full bg-emerald-500 flex items-center justify-center text-black hover:bg-emerald-400 transition-colors"
-          >
-            <ArrowRight className="w-5 h-5" />
-          </motion.button>
-        </div>
-
-        <div className="flex items-center gap-1 mt-3">
-          {[...Array(5)].map((_, i) => (
-            <Star key={i} className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-          ))}
-          <span className="text-xs text-white/40 ml-1">{product.rating} ({product.reviews})</span>
-        </div>
-      </div>
-    </motion.div>
   );
 }
 
@@ -308,93 +224,8 @@ export default function App() {
         style={{ scaleX: scrollYProgress }}
       />
 
-      {/* ====== NAVIGATION ====== */}
-      <motion.header
-        style={{ backgroundColor: headerBg }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'backdrop-blur-xl border-b border-white/5' : ''}`}
-      >
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          <div className="flex items-center justify-between h-20">
-            <a href="#" className="flex items-center gap-2">
-              <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center">
-                <Zap className="w-6 h-6 text-black" />
-              </div>
-              <span className="text-xl font-bold tracking-tight">
-                VOLT<span className="text-emerald-400">RIDE</span>
-              </span>
-            </a>
-
-            <nav className="hidden lg:flex items-center gap-8">
-              {navItems.map((item) => (
-                <a
-                  key={item.label}
-                  href={item.href}
-                  className="text-sm font-medium text-white/60 hover:text-white transition-colors relative group"
-                >
-                  {item.label}
-                  <span className="absolute -bottom-1 left-0 w-0 h-[2px] bg-emerald-500 transition-all duration-300 group-hover:w-full" />
-                </a>
-              ))}
-            </nav>
-
-            <div className="hidden lg:flex items-center gap-4">
-              <button className="flex items-center gap-2 text-sm text-white/60 hover:text-white transition-colors">
-                <Globe className="w-4 h-4" />
-                DE
-              </button>
-              <button className="relative w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-colors">
-                <Heart className="w-5 h-5" />
-              </button>
-              <button className="relative w-10 h-10 rounded-full glass flex items-center justify-center hover:bg-white/10 transition-colors">
-                <ShoppingCart className="w-5 h-5" />
-              </button>
-              <motion.a
-                href="#kontakt"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="px-5 py-2.5 bg-emerald-500 text-black text-sm font-semibold rounded-full hover:bg-emerald-400 transition-colors"
-              >
-                Probefahrt
-              </motion.a>
-            </div>
-
-            <button
-              onClick={() => setMenuOpen(!menuOpen)}
-              className="lg:hidden w-10 h-10 rounded-full glass flex items-center justify-center"
-            >
-              {menuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Menu */}
-        <AnimatePresence>
-          {menuOpen && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="lg:hidden bg-[#0a0a0a]/98 backdrop-blur-xl border-t border-white/5"
-            >
-              <div className="px-6 py-6 space-y-4">
-                {navItems.map((item) => (
-                  <a
-                    key={item.label}
-                    href={item.href}
-                    onClick={() => setMenuOpen(false)}
-                    className="block text-lg font-medium text-white/80 hover:text-emerald-400 transition-colors py-2"
-                  >
-                    {item.label}
-                  </a>
-                ))}
-                <a href="#kontakt" className="block w-full py-3 bg-emerald-500 text-black text-center font-semibold rounded-full mt-4">
-                  Probefahrt buchen
-                </a>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </motion.header>
+      <Header />
+      <CartDrawer />
 
       {/* ====== HERO SECTION ====== */}
       <section ref={heroRef} className="relative h-screen min-h-[700px] overflow-hidden">
@@ -1189,72 +1020,7 @@ export default function App() {
         </div>
       </Section>
 
-      {/* ====== FOOTER ====== */}
-      <footer className="border-t border-white/5 pt-16 pb-8">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-10 mb-16">
-            <div className="col-span-2 lg:col-span-1">
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center">
-                  <Zap className="w-6 h-6 text-black" />
-                </div>
-                <span className="text-xl font-bold">VOLT<span className="text-emerald-400">RIDE</span></span>
-              </div>
-              <p className="text-sm text-white/30 mb-4 leading-relaxed">
-                Premium Elektromobilität für die Schweiz. Qualität, Design und Nachhaltigkeit.
-              </p>
-              <div className="flex gap-3">
-                {[Instagram, Youtube, MessageCircle].map((Icon, i) => (
-                  <button key={i} className="w-9 h-9 rounded-lg bg-white/[0.04] flex items-center justify-center hover:bg-emerald-500/10 transition-all">
-                    <Icon className="w-4 h-4 text-white/40" />
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {[
-              {
-                title: 'Fahrzeuge',
-                links: ['E-Scooter', 'E-Motorräder', 'E-Mopeds', 'Lieferfahrzeuge', 'Zubehör', 'Ersatzteile'],
-              },
-              {
-                title: 'Services',
-                links: ['Werkstatt', 'Finanzierung', 'Versicherung', 'Garantie', 'Probefahrt', 'Beratung'],
-              },
-              {
-                title: 'Unternehmen',
-                links: ['Über uns', 'Karriere', 'Presse', 'Partner', 'Blog', 'Events'],
-              },
-              {
-                title: 'Rechtliches',
-                links: ['AGB', 'Datenschutz', 'Impressum', 'Cookie-Richtlinie', 'Widerrufsrecht'],
-              },
-            ].map((col, i) => (
-              <div key={i}>
-                <h4 className="text-sm font-semibold uppercase tracking-wider text-white/50 mb-4">{col.title}</h4>
-                <ul className="space-y-2.5">
-                  {col.links.map((link, j) => (
-                    <li key={j}>
-                      <a href="#" className="text-sm text-white/30 hover:text-emerald-400 transition-colors">{link}</a>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-
-          <div className="border-t border-white/5 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
-            <p className="text-sm text-white/20">© 2025 VOLTRIDE GmbH. Alle Rechte vorbehalten.</p>
-            <div className="flex items-center gap-6 text-sm text-white/20">
-              <span>Schweizer Qualität</span>
-              <span>•</span>
-              <span>Made with ❤️ in Zürich</span>
-              <span>•</span>
-              <span>CHF</span>
-            </div>
-          </div>
-        </div>
-      </footer>
+      <Footer />
 
       {/* ====== SCROLL TO TOP ====== */}
       <AnimatePresence>

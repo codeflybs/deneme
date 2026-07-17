@@ -101,7 +101,10 @@ async function handleRequest(request, { params }) {
     }
 
     if (pathSegments[0] === 'products' && pathSegments[1] && method === 'GET') {
-      const product = await db.collection('products').findOne({ id: pathSegments[1] });
+      const identifier = pathSegments[1];
+      const product = await db.collection('products').findOne({
+        $or: [{ id: identifier }, { slug: identifier }]
+      });
       if (!product) return errorResponse('Produkt nicht gefunden', 404);
       return jsonResponse(product);
     }
