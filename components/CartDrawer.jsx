@@ -183,7 +183,7 @@ export default function CartDrawer() {
                     >
                       Warenkorb
                     </Link>
-                    <button className="flex-1 py-3.5 bg-emerald-500 text-black font-semibold rounded-xl text-sm hover:bg-emerald-400 transition-colors flex items-center justify-center gap-2">
+                    <button className="flex-1 py-3.5 bg-emerald-500 text-black font-semibold rounded-xl text-sm hover:bg-emerald-400 transition-colors flex items-center justify-center gap-2" onClick={() => { closeCart(); window.location.href = '/checkout'; }}>
                       Zur Kasse <ArrowRight className="w-4 h-4" />
                     </button>
                   </div>

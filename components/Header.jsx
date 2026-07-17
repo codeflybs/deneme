@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useCartStore } from '@/lib/stores/cart';
 import { useWishlistStore } from '@/lib/stores/wishlist';
+import { useAuthStore } from '@/lib/stores/auth';
 
 export default function Header() {
   const [scrolled, setScrolled] = useState(false);
@@ -24,6 +25,7 @@ export default function Header() {
   const cartItems = useCartStore((s) => s.items);
   const openCart = useCartStore((s) => s.openCart);
   const wishlistItems = useWishlistStore((s) => s.items);
+  const authUser = useAuthStore((s) => s.user);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -225,6 +227,18 @@ export default function Header() {
                   </motion.span>
                 )}
               </button>
+
+              <Link
+                href={authUser ? '/account' : '/login'}
+                className="w-10 h-10 rounded-full bg-white/[0.05] border border-white/[0.08] flex items-center justify-center hover:bg-white/10 transition-colors"
+                title={authUser ? authUser.firstName : 'Anmelden'}
+              >
+                {authUser ? (
+                  <span className="text-sm font-bold text-emerald-400">{authUser.firstName?.charAt(0)}</span>
+                ) : (
+                  <User className="w-4.5 h-4.5 text-white/60" />
+                )}
+              </Link>
 
               <Link
                 href="/shop"
