@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useRouter } from 'next/navigation';
-import { Search, Package, ShoppingCart, Users, Settings, ArrowRight, LayoutDashboard, BarChart3, Tag } from 'lucide-react';
+import { Search, Package, ShoppingCart, Users, Settings, ArrowRight, LayoutDashboard, BarChart3, Tag, FileText, Star, Mail, MapPin, MessageCircle } from 'lucide-react';
 
 const COMMANDS = [
   { section: 'Navigation' },
@@ -11,6 +11,11 @@ const COMMANDS = [
   { label: 'Bestellungen', href: '/admin/orders', icon: ShoppingCart },
   { label: 'Produkte', href: '/admin/products', icon: Package },
   { label: 'Kunden', href: '/admin/customers', icon: Users },
+  { label: 'Homepage Builder', href: '/admin/homepage', icon: FileText },
+  { label: 'Services', href: '/admin/services', icon: Star },
+  { label: 'Filialen', href: '/admin/branches', icon: MapPin },
+  { label: 'FAQ', href: '/admin/faqs', icon: MessageCircle },
+  { label: 'Contact Einstellungen', href: '/admin/contacts', icon: Mail },
   { label: 'Analytics', href: '/admin/analytics', icon: BarChart3 },
   { label: 'Einstellungen', href: '/admin/settings', icon: Settings },
   { section: 'Aktionen' },

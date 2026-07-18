@@ -6,7 +6,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   LayoutDashboard, ShoppingCart, Package, Users, BarChart3, Tag,
   Settings, Star, FileText, Mail, Megaphone, Warehouse, ChevronLeft,
-  ChevronRight, Zap, X, CreditCard, Layers
+  ChevronRight, Zap, X, CreditCard, Layers, Shield, MapPin, MessageCircle
 } from 'lucide-react';
 
 const NAV_ITEMS = [
@@ -17,9 +17,15 @@ const NAV_ITEMS = [
   { href: '/admin/orders', label: 'Bestellungen', icon: ShoppingCart, badge: true },
   { href: '/admin/products', label: 'Produkte', icon: Package },
   { href: '/admin/customers', label: 'Kunden', icon: Users },
+  { href: '/admin/warranty', label: 'Garantie', icon: Shield },
   { section: 'Marketing' },
+  { href: '/admin/homepage', label: 'Homepage Builder', icon: FileText },
+  { href: '/admin/services', label: 'Services', icon: Star },
+  { href: '/admin/branches', label: 'Filialen', icon: MapPin },
+  { href: '/admin/faqs', label: 'FAQ', icon: MessageCircle },
+  { href: '/admin/contacts', label: 'Kontakte', icon: Mail },
   { href: '/admin/analytics', label: 'Gutscheine', icon: Tag },
-  { href: '/admin/analytics', label: 'Newsletter', icon: Mail },
+  { href: '/admin/analytics', label: 'Newsletter', icon: Megaphone },
   { section: 'System' },
   { href: '/admin/settings', label: 'Einstellungen', icon: Settings },
 ];

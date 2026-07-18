@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, SlidersHorizontal, Grid3X3, List, X, ChevronDown,
@@ -21,15 +20,11 @@ const SORT_OPTIONS = [
 ];
 
 export default function ShopPage() {
-  const searchParams = useSearchParams();
-  const initialCategory = searchParams.get('category') || 'all';
-  const initialSearch = searchParams.get('search') || '';
-
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState(initialSearch);
-  const [activeCategory, setActiveCategory] = useState(initialCategory);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeCategory, setActiveCategory] = useState('all');
   const [sortBy, setSortBy] = useState('order');
   const [viewMode, setViewMode] = useState('grid');
   const [priceRange, setPriceRange] = useState([0, 25000]);
@@ -38,6 +33,12 @@ export default function ShopPage() {
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlyOnSale, setOnlyOnSale] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    setActiveCategory(url.searchParams.get('category') || 'all');
+    setSearchQuery(url.searchParams.get('search') || '');
+  }, []);
 
   useEffect(() => {
     const fetchData = async () => {
